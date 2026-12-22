@@ -59,6 +59,11 @@ The app has an ad-hoc signature and is not notarized by Apple. After a download 
 
 If the build fails, no commit or tag is created. Run `git restore package.json` before the next attempt.
 
+## Copy and Share
+
+- **Copy** copies the picture to the clipboard
+- **Share** uploads the picture to the API and copies the link to its page on the site, `https://sontsa.plotno.by/view/<id>`
+
 ## Keyboard Shortcuts
 
 `Ctrl+Option+Cmd` is the base for all global shortcuts in this app. Every new shortcut is this base plus one key.

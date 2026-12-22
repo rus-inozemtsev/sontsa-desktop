@@ -4,20 +4,24 @@
  * @see https://react.dev/reference/react-dom/flushSync
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
  */
-import { type ReactNode, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import {
   Circle,
+  Copy,
   Minus,
   MousePointer2,
   MoveUpRight,
   Pencil,
   Save,
+  Share2,
   Square,
   Type,
 } from "lucide-react";
+import { ActionButton } from "@/ActionButton";
 import { COLORS } from "@/colors";
 import { Button } from "@/components/ui/button";
+import { WithCaption } from "@/WithCaption";
 import type { Tool } from "@/shapes";
 
 const TOOLS = [
@@ -39,42 +43,21 @@ const TOOL_MODIFIER = IS_MAC ? "⌃" : "Ctrl+";
 /** Label of the modifier key that activates colors. */
 const COLOR_MODIFIER = IS_MAC ? "⌥" : "Alt+";
 
-/**
- * Renders a toolbar button with a caption.
- *
- * - shows the button
- * - shows the caption below it
- */
-function WithCaption({
-  caption,
-  children,
-}: {
-  caption: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex min-w-8 flex-col items-center gap-1">
-      <div className="flex h-8 items-center">{children}</div>
-      <span className="text-[10px] leading-none text-muted-foreground">
-        {caption}
-      </span>
-    </div>
-  );
-}
-
 type ToolbarProps = {
   tool: Tool;
   color: string;
-  canSave: boolean;
+  canExport: boolean;
   onToolChange: (tool: Tool) => void;
   onColorChange: (color: string) => void;
   onSave: () => void;
+  onCopy: () => Promise<void>;
+  onShare: () => Promise<void>;
 };
 
 /**
  * Renders the editor toolbar.
  *
- * - shows a button that saves the picture
+ * - shows buttons that save, copy and share the picture
  * - shows a button for each tool and highlights the active one
  * - shows a button for each color and highlights the active one
  * - activates tools and colors and saves the picture with keyboard shortcuts
@@ -82,10 +65,12 @@ type ToolbarProps = {
 export function Toolbar({
   tool: activeTool,
   color,
-  canSave,
+  canExport,
   onToolChange,
   onColorChange,
   onSave,
+  onCopy,
+  onShare,
 }: ToolbarProps) {
   const saveButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -140,7 +125,7 @@ export function Toolbar({
       aria-label="Drawing tools"
       className="flex items-start justify-center gap-1 border-b p-2"
     >
-      <div className="mr-3">
+      <div className="mr-3 flex gap-1">
         <WithCaption caption={`${TOOL_MODIFIER}S`}>
           <Button
             ref={saveButtonRef}
@@ -148,12 +133,28 @@ export function Toolbar({
             size="icon"
             title="Save as PNG"
             aria-label="Save as PNG"
-            disabled={!canSave}
+            disabled={!canExport}
             onClick={onSave}
           >
             <Save />
           </Button>
         </WithCaption>
+        <ActionButton
+          caption="Copy"
+          doneCaption="Copied"
+          label="Copy the picture"
+          Icon={Copy}
+          disabled={!canExport}
+          action={onCopy}
+        />
+        <ActionButton
+          caption="Share"
+          doneCaption="Link copied"
+          label="Upload the picture and copy the link"
+          Icon={Share2}
+          disabled={!canExport}
+          action={onShare}
+        />
       </div>
       {TOOLS.map(({ tool, label, Icon }, index) => (
         <WithCaption key={tool} caption={`${TOOL_MODIFIER}${index + 1}`}>

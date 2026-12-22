@@ -1,6 +1,7 @@
 /**
  * @see https://v2.tauri.app/develop/calling-frontend/
  * @see https://v2.tauri.app/develop/calling-rust/
+ * @see https://v2.tauri.app/plugin/clipboard/
  * @see https://react.dev/reference/react/useEffect
  * @see https://react.dev/reference/react/useEffectEvent
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events
@@ -18,9 +19,11 @@ import {
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { DEFAULT_COLOR } from "@/colors";
 import { renderPng } from "@/png";
 import { ShapeView } from "@/ShapeView";
+import { uploadPicture } from "@/share";
 import { Toolbar } from "@/Toolbar";
 import {
   END_HANDLE,
@@ -65,7 +68,7 @@ type TextDraft = { start: Point; left: number; top: number; scale: number };
  * - draws a new shape with the active tool
  * - moves, resizes, recolors and deletes the selected shape
  * - scales the scene to the window size
- * - saves the scene as a PNG picture
+ * - saves, copies and shares the scene as a PNG picture
  */
 export function Editor() {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -342,15 +345,27 @@ export function Editor() {
     await invoke("save_png", await renderPng(shapes));
   }
 
+  /** Renders the scene to a PNG picture and copies it to the clipboard. */
+  async function handleCopy() {
+    await invoke("copy_png", await renderPng(shapes));
+  }
+
+  /** Uploads the scene as a PNG picture and copies the link to the clipboard. */
+  async function handleShare() {
+    await writeText(await uploadPicture(await renderPng(shapes)));
+  }
+
   return (
     <div className="flex h-screen flex-col">
       <Toolbar
         tool={tool}
         color={color}
-        canSave={shapes.length > 0}
+        canExport={shapes.length > 0}
         onToolChange={handleToolChange}
         onColorChange={handleColorChange}
         onSave={handleSave}
+        onCopy={handleCopy}
+        onShare={handleShare}
       />
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <svg

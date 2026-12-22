@@ -2,6 +2,7 @@
 //! @see https://v2.tauri.app/plugin/global-shortcut/
 //! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindow.html
 
+mod clipboard;
 mod export;
 #[cfg(target_os = "macos")]
 mod screenshot;
@@ -109,8 +110,12 @@ fn register_shortcut(app: &AppHandle, key: Code, action: fn(&AppHandle)) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![export::save_png])
+        .invoke_handler(tauri::generate_handler![
+            clipboard::copy_png,
+            export::save_png
+        ])
         .setup(|_app| {
             #[cfg(desktop)]
             {
