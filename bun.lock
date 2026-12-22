@@ -6,7 +6,7 @@
       "name": "sontsa-desktop",
       "dependencies": {
         "@base-ui/react": "^1.10.0",
-        "@fontsource/kurale": "^5.3.1",
+        "@fontsource-variable/manrope": "^5.3.2",
         "@tauri-apps/api": "^2",
         "@tauri-apps/plugin-clipboard-manager": "^2",
         "@tauri-apps/plugin-dialog": "^2",
@@ -106,7 +106,7 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.13", "", {}, "sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg=="],
 
-    "@fontsource/kurale": ["@fontsource/kurale@5.3.1", "", {}, "sha512-qbFmsHGP1FdZOAx+sCI+sy9zpwHGQ1PbOGR9U18QoctBUZ4Hyur1PSZdyW6woNmqR1ClHV/ekJN8LdXShPTtqw=="],
+    "@fontsource-variable/manrope": ["@fontsource-variable/manrope@5.3.2", "", {}, "sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw=="],
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.9", "", {}, "sha512-uXuV6TxU6czn7KUFnzIMwFCv4WJjOQWFViuBHIagewb5IVG4wvziEE6PIecZ68onEFrvfIRFoI1CqsQrKnC3tA=="],
 
