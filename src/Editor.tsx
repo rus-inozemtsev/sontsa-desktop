@@ -3,6 +3,7 @@
  * @see https://v2.tauri.app/plugin/clipboard/
  * @see https://react.dev/reference/react/useEffect
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
  */
 import {
   type MouseEvent,
@@ -27,6 +28,7 @@ import { CropOverlay } from "@/CropOverlay";
 import { EmptyHint } from "@/EmptyHint";
 import { showError } from "@/error";
 import { getPixelScale, loadImage } from "@/image";
+import { IS_MAC } from "@/platform";
 import { renderPng } from "@/png";
 import { ShapeFrame } from "@/ShapeFrame";
 import { ShapeView } from "@/ShapeView";
@@ -48,6 +50,7 @@ import {
   type Handle,
   isTooSmall,
   measureText,
+  moveLayer,
   moveShape,
   type Point,
   resizeShape,
@@ -55,6 +58,12 @@ import {
   STROKE_WIDTH,
   type Tool,
 } from "@/shapes";
+
+/** Directions in which the bracket keys move a shape between the layers. */
+const LAYER_DIRECTIONS: Record<string, number> = {
+  BracketLeft: -1,
+  BracketRight: 1,
+};
 
 /** Pointer action in progress with the shape as it was at the start. */
 type Drag =
@@ -71,7 +80,7 @@ type Drag =
  * - adds received screenshots, pasted and dropped images as new layers on top
  * - shows a hint while there are no shapes and no text is being typed
  * - draws a new shape with the active tool
- * - moves, resizes, recolors and deletes the selected shape
+ * - moves, resizes, recolors and deletes the selected shape and changes its layer
  * - edits an existing text
  * - crops an image
  * - moves and scales the visible part of the scene
@@ -113,8 +122,8 @@ export function Editor() {
       ? selected
       : shapes.filter((shape) => shape.type === "image").pop();
 
-  /** Id of the shape that the Delete key removes. */
-  const deletableId = textDraft ? undefined : selected?.id;
+  /** Id of the shape that the keyboard shortcuts change. */
+  const editableId = textDraft ? undefined : selected?.id;
 
   /** Adds a shape on top of the others and selects it. */
   function addShape(shape: Shape) {
@@ -177,18 +186,36 @@ export function Editor() {
   useImageInput(addImage);
 
   useEffect(() => {
-    if (deletableId === undefined) {
+    if (editableId === undefined) {
       return;
     }
-    const id = deletableId;
+    const id = editableId;
+
+    /**
+     * Changes the shape with the pressed shortcut.
+     *
+     * - Delete or Backspace — removes the shape
+     * - Command or Control with a bracket — moves the shape by one layer
+     * - the same with Alt — moves the shape to the top or to the bottom
+     */
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Backspace" || event.key === "Delete") {
         removeShape(id);
+        return;
+      }
+      const direction = LAYER_DIRECTIONS[event.code];
+      const isModified = IS_MAC
+        ? event.metaKey && !event.ctrlKey
+        : event.ctrlKey && !event.metaKey;
+      if (direction && isModified && !event.shiftKey) {
+        event.preventDefault();
+        const offset = event.altKey ? direction * Infinity : direction;
+        setShapes((current) => moveLayer(current, id, offset));
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [deletableId]);
+  }, [editableId]);
 
   /** Converts the pointer position to scene coordinates. */
   function getPoint(event: MouseEvent): Point {

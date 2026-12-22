@@ -122,13 +122,17 @@ The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an
 
 Shortcuts inside the app window. Tools and colors are numbered from left to right in the toolbar.
 
-| macOS             | Windows         | Action                          |
-| ----------------- | --------------- | ------------------------------- |
-| `Ctrl+<number>`   | `Ctrl+<number>` | Activates a tool                |
-| `Option+<number>` | `Alt+<number>`  | Activates a color               |
-| `Ctrl+8`          | `Ctrl+8`        | Crops an image                  |
-| `Ctrl+S`          | `Ctrl+S`        | Saves the picture as a PNG file |
-| Double `Esc`      | Double `Esc`    | Activates the selection tool    |
+| macOS             | Windows         | Action                                  |
+| ----------------- | --------------- | --------------------------------------- |
+| `Ctrl+<number>`   | `Ctrl+<number>` | Activates a tool                        |
+| `Option+<number>` | `Alt+<number>`  | Activates a color                       |
+| `Ctrl+8`          | `Ctrl+8`        | Crops an image                          |
+| `Ctrl+S`          | `Ctrl+S`        | Saves the picture as a PNG file         |
+| Double `Esc`      | Double `Esc`    | Activates the selection tool            |
+| `Cmd+]`           | `Ctrl+]`        | Moves the selected shape one layer up   |
+| `Cmd+[`           | `Ctrl+[`        | Moves the selected shape one layer down |
+| `Option+Cmd+]`    | `Ctrl+Alt+]`    | Moves the selected shape to the top     |
+| `Option+Cmd+[`    | `Ctrl+Alt+[`    | Moves the selected shape to the bottom  |
 
 ## License
 

@@ -10,6 +10,7 @@ import {
   getStrokePath,
   type ImageShape,
   isTooSmall,
+  moveLayer,
   moveShape,
   resizeShape,
   type Shape,
@@ -144,5 +145,29 @@ describe("freehand stroke", () => {
     expect(getStrokePath(stroke, stroke.points)).toBe(
       "M 10 10 Q 10 10 20 30 L 30 50",
     );
+  });
+});
+
+describe("moveLayer", () => {
+  const shapes = [1, 2, 3, 4].map((id) => ({ ...rectangle, id }));
+
+  /** Returns the ids of the shapes after one of them changes its layer. */
+  function getOrder(id: number, offset: number) {
+    return moveLayer(shapes, id, offset).map((shape) => shape.id);
+  }
+
+  test("moves a shape by one layer", () => {
+    expect(getOrder(2, 1)).toEqual([1, 3, 2, 4]);
+    expect(getOrder(3, -1)).toEqual([1, 3, 2, 4]);
+  });
+
+  test("moves a shape to the top and to the bottom", () => {
+    expect(getOrder(2, Infinity)).toEqual([1, 3, 4, 2]);
+    expect(getOrder(3, -Infinity)).toEqual([3, 1, 2, 4]);
+  });
+
+  test("keeps the order at the top and at the bottom", () => {
+    expect(getOrder(4, 1)).toEqual([1, 2, 3, 4]);
+    expect(getOrder(1, -1)).toEqual([1, 2, 3, 4]);
   });
 });

@@ -212,6 +212,21 @@ export function resizeShape(
 }
 
 /**
+ * Moves a shape between the layers.
+ *
+ * - finds the layer of the shape, counted from the bottom
+ * - shifts it by the offset and keeps it between the bottom and the top layer
+ * - returns the shapes in the new order
+ */
+export function moveLayer(shapes: Shape[], id: number, offset: number) {
+  const index = shapes.findIndex((shape) => shape.id === id);
+  const target = Math.min(shapes.length - 1, Math.max(0, index + offset));
+  const reordered = shapes.filter((shape) => shape.id !== id);
+  reordered.splice(target, 0, shapes[index]);
+  return reordered;
+}
+
+/**
  * Measures a text at a font size.
  *
  * - measures each line with the font of the page
