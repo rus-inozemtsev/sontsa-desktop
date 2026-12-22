@@ -9,7 +9,7 @@ use tauri::{
     WebviewWindow,
     ipc::{InvokeBody, Request},
 };
-use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use tauri_plugin_dialog::DialogExt;
 
 /// Format of the file name that the save dialog suggests.
 const FILE_NAME_FORMAT: &str = "sontsa-screenshot-%Y-%m-%d-%H-%M-%S.png";
@@ -36,16 +36,8 @@ fn save(window: &WebviewWindow, body: &InvokeBody) -> Result<(), Box<dyn Error>>
     Ok(())
 }
 
-/// Saves a PNG picture and shows a message if it fails.
+/// Saves a PNG picture and returns a text of the error if it fails.
 #[tauri::command(async)]
-pub fn save_png(window: WebviewWindow, request: Request<'_>) {
-    if let Err(error) = save(&window, request.body()) {
-        window
-            .dialog()
-            .message(error.to_string())
-            .title("Failed to save the picture")
-            .kind(MessageDialogKind::Error)
-            .parent(&window)
-            .blocking_show();
-    }
+pub fn save_png(window: WebviewWindow, request: Request<'_>) -> Result<(), String> {
+    save(&window, request.body()).map_err(|error| error.to_string())
 }

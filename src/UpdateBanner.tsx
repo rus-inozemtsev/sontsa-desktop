@@ -1,15 +1,14 @@
 /**
  * @see https://v2.tauri.app/plugin/updater/
- * @see https://v2.tauri.app/plugin/dialog/
  * @see https://v2.tauri.app/develop/calling-rust/
  * @see https://react.dev/reference/react/useEffect
  * @see https://vite.dev/guide/env-and-mode.html
  */
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { message } from "@tauri-apps/plugin-dialog";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { Button } from "@/components/ui/button";
+import { showError } from "@/error";
 
 /** Time between two checks for a new version, in milliseconds. */
 const CHECK_INTERVAL = 60 * 60 * 1000;
@@ -75,10 +74,7 @@ export function UpdateBanner() {
       await invoke("restart");
     } catch (error) {
       setIsInstalling(false);
-      await message(String(error), {
-        title: "Failed to install the update",
-        kind: "error",
-      });
+      await showError(error, "Failed to install the update");
     }
   }
 

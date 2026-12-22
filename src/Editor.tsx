@@ -31,6 +31,7 @@ import {
 import { CropBar } from "@/CropBar";
 import { EmptyHint } from "@/EmptyHint";
 import { getPixelScale, renderPng } from "@/png";
+import { showError } from "@/error";
 import { ShapeFrame } from "@/ShapeFrame";
 import { ShapeView } from "@/ShapeView";
 import { type ShareApp, uploadPicture } from "@/share";
@@ -200,8 +201,14 @@ export function Editor() {
     }
   }
 
-  /** Adds an image that is received by an event listener. */
-  const handleImage = useEffectEvent(addImage);
+  /** Adds an image that is received by an event listener and shows a message if it fails. */
+  const handleImage = useEffectEvent(async (url: string) => {
+    try {
+      await addImage(url);
+    } catch (error) {
+      await showError(error, "Failed to add the image");
+    }
+  });
 
   /**
    * Adds the images that are pasted or dropped.
@@ -219,7 +226,7 @@ export function Editor() {
         event.preventDefault();
       }
       for (const image of images) {
-        await addImage(URL.createObjectURL(image));
+        await handleImage(URL.createObjectURL(image));
       }
     },
   );
@@ -584,9 +591,13 @@ export function Editor() {
     }
   }
 
-  /** Renders the scene to a PNG picture and passes it to the save dialog. */
+  /** Renders the scene to a PNG picture, passes it to the save dialog and shows a message if it fails. */
   async function handleSave() {
-    await invoke("save_png", await renderPng(shapes));
+    try {
+      await invoke("save_png", await renderPng(shapes));
+    } catch (error) {
+      await showError(error, "Failed to save the picture");
+    }
   }
 
   /** Renders the scene to a PNG picture and copies it to the clipboard. */

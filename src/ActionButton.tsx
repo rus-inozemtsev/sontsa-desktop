@@ -1,14 +1,13 @@
 /**
  * @see https://react.dev/reference/react/useEffect
- * @see https://v2.tauri.app/plugin/dialog/
  * @see https://lucide.dev/guide/packages/lucide-react
  * @see https://base-ui.com/react/components/menu
  */
 import { useEffect, useState } from "react";
 import { Menu } from "@base-ui/react/menu";
-import { message } from "@tauri-apps/plugin-dialog";
 import { Check, LoaderCircle, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { showError } from "@/error";
 import { WithCaption } from "@/WithCaption";
 
 /** Time during which the button shows the result, in milliseconds. */
@@ -66,7 +65,7 @@ export function ActionButton({
       await selected.run();
       setDoneCaption(selected.doneCaption);
     } catch (error) {
-      await message(String(error), { kind: "error" });
+      await showError(error);
     } finally {
       setIsRunning(false);
     }

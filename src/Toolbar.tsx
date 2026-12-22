@@ -3,6 +3,7 @@
  * @see https://lucide.dev/guide/packages/lucide-react
  * @see https://react.dev/reference/react-dom/flushSync
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/Element/mousedown_event
  */
 import { useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
@@ -67,6 +68,7 @@ type ToolbarProps = {
  * - shows a button for each tool and highlights the active one
  * - shows a button that crops an image
  * - shows a button for each color and highlights the active one
+ * - keeps the focus in the text field when a color is pressed with the mouse
  * - activates tools and colors, crops an image and saves the picture with keyboard shortcuts
  */
 export function Toolbar({
@@ -212,6 +214,7 @@ export function Toolbar({
               title={label}
               aria-label={label}
               aria-pressed={value === color}
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => onColorChange(value)}
               className="size-6 rounded-full border border-foreground/25 ring-ring ring-offset-2 ring-offset-background outline-none focus-visible:ring-2 aria-pressed:ring-2 aria-pressed:ring-foreground"
               style={{ backgroundColor: value }}

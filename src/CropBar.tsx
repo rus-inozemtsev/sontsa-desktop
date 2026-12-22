@@ -1,8 +1,9 @@
 /**
  * @see https://ui.shadcn.com/docs/components/button
  * @see https://react.dev/reference/react/useEffectEvent
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/Node/contains
  */
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { Button } from "@/components/ui/button";
 
 type CropBarProps = {
@@ -17,10 +18,16 @@ type CropBarProps = {
  * - "Reset" — selects the whole image
  * - "Cancel" or Escape — keeps the previous crop
  * - "Crop" or Enter — applies the new crop
+ * - Enter on a focused button — presses this button
  */
 export function CropBar({ onReset, onCancel, onApply }: CropBarProps) {
+  const barRef = useRef<HTMLDivElement>(null);
+
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key === "Enter") {
+    if (
+      event.key === "Enter" &&
+      !barRef.current!.contains(event.target as Node)
+    ) {
       event.preventDefault();
       onApply();
     }
@@ -37,6 +44,7 @@ export function CropBar({ onReset, onCancel, onApply }: CropBarProps) {
 
   return (
     <div
+      ref={barRef}
       role="group"
       aria-label="Crop"
       className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-lg border bg-background p-2 shadow-lg"
