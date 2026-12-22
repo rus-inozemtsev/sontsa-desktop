@@ -1,5 +1,7 @@
 //! @see https://v2.tauri.app/develop/calling-frontend/
 //! @see https://v2.tauri.app/plugin/global-shortcut/
+//! @see https://v2.tauri.app/plugin/updater/
+//! @see https://docs.rs/tauri/latest/tauri/struct.AppHandle.html#method.restart
 //! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindow.html
 
 mod clipboard;
@@ -106,6 +108,12 @@ fn register_shortcut(app: &AppHandle, key: Code, action: fn(&AppHandle)) {
     }
 }
 
+/// Restarts the app.
+#[tauri::command]
+fn restart(app: tauri::AppHandle) {
+    app.restart();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -114,7 +122,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             clipboard::copy_png,
-            export::save_png
+            export::save_png,
+            restart
         ])
         .setup(|_app| {
             #[cfg(desktop)]
@@ -122,6 +131,7 @@ pub fn run() {
                 let app = _app.handle();
                 match_monitor_proportions(app)?;
                 app.plugin(Builder::new().build())?;
+                app.plugin(tauri_plugin_updater::Builder::new().build())?;
                 register_shortcut(app, Code::Space, focus_main_window);
                 #[cfg(target_os = "macos")]
                 {

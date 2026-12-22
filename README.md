@@ -35,6 +35,8 @@ brew install gh
 gh auth login
 ```
 
+The release also needs the private key that signs updates, in the file `~/.tauri/sontsa-desktop.key`. The key is not in the repository. Keep a backup copy: without this key, installed apps cannot receive new versions.
+
 Run the command on a Mac, on the `main` branch, with all changes committed:
 
 ```bash
@@ -43,14 +45,18 @@ bun run release patch
 
 Use `minor`, `major` or an exact version instead of `patch` when needed. The command:
 
-- checks that the GitHub CLI is signed in
+- checks that the GitHub CLI is signed in and the private key exists
 - increases the version in `package.json`, which is the version of the app
 - builds the app for macOS
 - commits the new version and creates a `v<version>` tag
 - pushes the commit and the tag to GitHub
-- publishes a GitHub release with the `.dmg` file
+- publishes a GitHub release with the files from `src-tauri/target/release/upload/`
 
-The `.dmg` and `.app` files are in `src-tauri/target/release/bundle/`. The name of the `.dmg` file is in lowercase: `sontsa_<version>_aarch64.dmg`.
+| File                                  | Purpose                                                   |
+| ------------------------------------- | --------------------------------------------------------- |
+| `sontsa_<version>_aarch64.dmg`        | The installer that users download                         |
+| `sontsa_<version>_aarch64.app.tar.gz` | The archive that installed apps download to update        |
+| `latest.json`                         | The version, the address and the signature of the archive |
 
 The app has an ad-hoc signature and is not notarized by Apple. After a download from the internet, macOS blocks the first start. To allow it:
 
@@ -58,6 +64,10 @@ The app has an ad-hoc signature and is not notarized by Apple. After a download 
 2. Open **System Settings → Privacy & Security** and click **Open Anyway**.
 
 If the build fails, no commit or tag is created. Run `git restore package.json` before the next attempt.
+
+## Updates
+
+The app checks the latest GitHub release at the start and at a regular interval. It downloads a new version in the background and then shows a message with the **Restart** button, which installs the new version and restarts the app. The check is off in development mode.
 
 ## Copy and Share
 

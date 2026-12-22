@@ -8,9 +8,9 @@
     "build": "bun check && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "preversion": "gh auth status",
-    "version": "tauri build && cd src-tauri/target/release/bundle/dmg && mv Sontsa_${npm_package_version}_aarch64.dmg sontsa_${npm_package_version}_aarch64.dmg",
-    "postversion": "git push --follow-tags && gh release create v$npm_package_version src-tauri/target/release/bundle/dmg/sontsa_${npm_package_version}_aarch64.dmg --repo rus-inozemtsev/sontsa-desktop --verify-tag --generate-notes",
+    "preversion": "gh auth status && ls ~/.tauri/sontsa-desktop.key",
+    "version": "TAURI_SIGNING_PRIVATE_KEY=~/.tauri/sontsa-desktop.key TAURI_SIGNING_PRIVATE_KEY_PASSWORD= tauri build && bun scripts/release-files.ts",
+    "postversion": "git push --follow-tags && gh release create v$npm_package_version src-tauri/target/release/upload/* --repo rus-inozemtsev/sontsa-desktop --verify-tag --generate-notes",
     "release": "bun pm version"
   },
   "dependencies": {
@@ -20,6 +20,7 @@
     "@tauri-apps/plugin-clipboard-manager": "^2",
     "@tauri-apps/plugin-dialog": "^2",
     "@tauri-apps/plugin-opener": "^2",
+    "@tauri-apps/plugin-updater": "^2",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.95.0",
