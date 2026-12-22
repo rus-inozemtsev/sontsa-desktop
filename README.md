@@ -1,10 +1,13 @@
 # Sontsa
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+A desktop app that takes screenshots, marks them up and shares them. It is built with [Tauri](https://v2.tauri.app), React and TypeScript.
 
-## Recommended IDE Setup
+## Development
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+```bash
+bun install
+bun run tauri dev
+```
 
 ## Code Checks
 
@@ -17,11 +20,12 @@ The linter, the formatter and the type checker are built into [Bun](https://bun.
 | `bun fmt`         | Formats all files                                           |
 | `bun fmt --check` | Lists files that are not formatted and does not change them |
 | `bun check`       | Checks the types                                            |
+| `bun test`        | Runs the tests of the geometry                              |
 
 Run all checks before a commit:
 
 ```bash
-bun lint && bun fmt --check && bun check
+bun lint && bun fmt --check && bun check && bun test
 ```
 
 The rules and the ignored files are set in `bunfig.toml`.
