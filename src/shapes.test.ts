@@ -1,0 +1,148 @@
+/**
+ * @see https://bun.sh/docs/test/writing-tests
+ */
+import { describe, expect, test } from "bun:test";
+import {
+  getBounds,
+  getBox,
+  getFontSize,
+  getStrokeGeometry,
+  getStrokePath,
+  type ImageShape,
+  isTooSmall,
+  moveShape,
+  resizeShape,
+  type Shape,
+} from "@/shapes";
+
+const rectangle: Shape = {
+  id: 1,
+  type: "rectangle",
+  color: "#000000",
+  strokeWidth: 4,
+  start: { x: 10, y: 20 },
+  end: { x: 110, y: 70 },
+};
+
+const image: ImageShape = {
+  id: 2,
+  type: "image",
+  color: "#000000",
+  url: "",
+  source: { width: 400, height: 200 },
+  crop: { x: 0, y: 0, width: 400, height: 200 },
+  start: { x: 0, y: 0 },
+  end: { x: 200, y: 100 },
+};
+
+describe("getBox", () => {
+  test("returns positive sides for a shape drawn to the left and up", () => {
+    const { start, end } = rectangle;
+    expect(getBox({ ...rectangle, start: end, end: start })).toEqual({
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 50,
+    });
+  });
+});
+
+describe("getBounds", () => {
+  test("includes the outline of a rectangle and joins the boxes", () => {
+    expect(getBounds([rectangle, image])).toEqual({
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 100,
+    });
+    expect(getBounds([rectangle])).toEqual({
+      x: 8,
+      y: 18,
+      width: 104,
+      height: 54,
+    });
+  });
+});
+
+describe("moveShape", () => {
+  test("moves both points", () => {
+    const { start, end } = moveShape(rectangle, 5, -5);
+    expect({ start, end }).toEqual({
+      start: { x: 15, y: 15 },
+      end: { x: 115, y: 65 },
+    });
+  });
+});
+
+describe("resizeShape", () => {
+  const end = { x: "end", y: "end" } as const;
+
+  test("moves the handle to the pointer", () => {
+    expect(resizeShape(rectangle, end, { x: 50, y: 60 }, false).end).toEqual({
+      x: 50,
+      y: 60,
+    });
+  });
+
+  test("makes equal sides if the Shift key is pressed", () => {
+    const { width, height } = getBox(
+      resizeShape(rectangle, end, { x: 90, y: 40 }, true),
+    );
+    expect(width).toBe(height);
+  });
+
+  test("keeps the ratio of an image and the opposite corner", () => {
+    const resized = resizeShape(
+      image,
+      { x: "start", y: "start" },
+      { x: -200, y: 0 },
+      false,
+    );
+    expect(getBox(resized)).toEqual({
+      x: -200,
+      y: -100,
+      width: 400,
+      height: 200,
+    });
+  });
+});
+
+describe("isTooSmall", () => {
+  test("takes the scale into account", () => {
+    const small = { ...rectangle, end: { x: 13, y: 23 } };
+    expect(isTooSmall(small, 1)).toBe(true);
+    expect(isTooSmall(small, 2)).toBe(false);
+  });
+});
+
+describe("getFontSize", () => {
+  test("follows the height of the text box", () => {
+    const text: Shape = {
+      id: 3,
+      type: "text",
+      text: "a\nb",
+      color: "#000000",
+      start: { x: 0, y: 0 },
+      end: { x: 10, y: 60 },
+    };
+    expect(getFontSize(text)).toBe(24);
+  });
+});
+
+describe("freehand stroke", () => {
+  test("restores the points from the fractions of the box", () => {
+    const stroke: Shape = {
+      id: 4,
+      type: "pen",
+      color: "#000000",
+      strokeWidth: 4,
+      ...getStrokeGeometry([
+        { x: 10, y: 10 },
+        { x: 30, y: 50 },
+      ]),
+    };
+    expect(getStrokePath(stroke, stroke.points)).toBe(
+      "M 10 10 Q 10 10 20 30 L 30 50",
+    );
+  });
+});
