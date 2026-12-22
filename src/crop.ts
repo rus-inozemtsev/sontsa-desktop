@@ -1,11 +1,29 @@
+import { DEFAULT_COLOR } from "@/colors";
 import {
   type Box,
   getBox,
+  getCorners,
   type ImageShape,
   moveShape,
   type Point,
   type Shape,
+  STROKE_WIDTH,
 } from "@/shapes";
+
+/** Crop in progress: the image before it and the frame that selects the visible part. */
+export type CropDraft = { image: ImageShape; frame: Shape };
+
+/** Returns the frame that selects the visible part of an image. */
+export function getFrame({ start, end }: ImageShape): Shape {
+  return {
+    id: 0,
+    type: "rectangle",
+    color: DEFAULT_COLOR,
+    strokeWidth: STROKE_WIDTH,
+    start,
+    end,
+  };
+}
 
 /** Returns an image without its crop: the visible part stays in place. */
 export function getUncropped(image: ImageShape): ImageShape {
@@ -13,15 +31,15 @@ export function getUncropped(image: ImageShape): ImageShape {
   const box = getBox(image);
   const scaleX = box.width / crop.width;
   const scaleY = box.height / crop.height;
-  const start = { x: box.x - crop.x * scaleX, y: box.y - crop.y * scaleY };
   return {
     ...image,
     crop: { x: 0, y: 0, ...source },
-    start,
-    end: {
-      x: start.x + source.width * scaleX,
-      y: start.y + source.height * scaleY,
-    },
+    ...getCorners({
+      x: box.x - crop.x * scaleX,
+      y: box.y - crop.y * scaleY,
+      width: source.width * scaleX,
+      height: source.height * scaleY,
+    }),
   };
 }
 
@@ -96,17 +114,14 @@ export function cropImage(image: ImageShape, frame: Shape): ImageShape {
     width: Math.max(1, right - left),
     height: Math.max(1, bottom - top),
   };
-  const start = {
-    x: fullBox.x + crop.x * scaleX,
-    y: fullBox.y + crop.y * scaleY,
-  };
   return {
     ...full,
     crop,
-    start,
-    end: {
-      x: start.x + crop.width * scaleX,
-      y: start.y + crop.height * scaleY,
-    },
+    ...getCorners({
+      x: fullBox.x + crop.x * scaleX,
+      y: fullBox.y + crop.y * scaleY,
+      width: crop.width * scaleX,
+      height: crop.height * scaleY,
+    }),
   };
 }

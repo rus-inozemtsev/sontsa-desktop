@@ -1,11 +1,12 @@
 /**
  * @see https://ui.shadcn.com/docs/components/button
  * @see https://lucide.dev/guide/packages/lucide-react
+ * @see https://react.dev/reference/react/useEffectEvent
  * @see https://react.dev/reference/react-dom/flushSync
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Element/mousedown_event
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { flushSync } from "react-dom";
 import {
   Circle,
@@ -46,6 +47,11 @@ const COLOR_MODIFIER = IS_MAC ? "⌥" : "Alt+";
 
 /** Longest time between two presses of a double press, in milliseconds. */
 const DOUBLE_PRESS_INTERVAL = 500;
+
+/** Moves the focus away from the text field, which finishes the text input. */
+function finishTextInput() {
+  flushSync(() => (document.activeElement as HTMLElement | null)?.blur());
+}
 
 type ToolbarProps = {
   tool: Tool;
@@ -88,66 +94,66 @@ export function Toolbar({
   const cropButtonRef = useRef<HTMLButtonElement>(null);
   const lastEscapeRef = useRef(-Infinity);
 
-  useEffect(() => {
-    /**
-     * Performs the action that matches the pressed shortcut.
-     *
-     * - double Escape — activates the selection tool
-     * - Control+S — finishes the text input and presses the save button
-     * - reads the position from the digit key
-     * - Control — finishes the text input and activates the tool or presses the crop button
-     * - Alt — activates the color
-     */
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        if (event.repeat) {
-          return;
-        }
-        if (event.timeStamp - lastEscapeRef.current < DOUBLE_PRESS_INTERVAL) {
-          onToolChange("select");
-        }
-        lastEscapeRef.current = event.timeStamp;
+  /**
+   * Performs the action that matches the pressed shortcut.
+   *
+   * - double Escape — activates the selection tool
+   * - Control+S — finishes the text input and presses the save button
+   * - reads the position from the digit key
+   * - Control — finishes the text input and activates the tool or presses the crop button
+   * - Alt — activates the color
+   */
+  const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      if (event.repeat) {
         return;
       }
-      if (
-        event.code === "KeyS" &&
-        event.ctrlKey &&
-        !event.altKey &&
-        !event.metaKey &&
-        !event.shiftKey
-      ) {
-        event.preventDefault();
-        if (!event.repeat) {
-          flushSync(() =>
-            (document.activeElement as HTMLElement | null)?.blur(),
-          );
-          saveButtonRef.current?.click();
-        }
-        return;
+      if (event.timeStamp - lastEscapeRef.current < DOUBLE_PRESS_INTERVAL) {
+        onToolChange("select");
       }
-      const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
-      if (!digit || event.metaKey || event.shiftKey) {
-        return;
+      lastEscapeRef.current = event.timeStamp;
+      return;
+    }
+    if (event.metaKey || event.shiftKey || event.ctrlKey === event.altKey) {
+      return;
+    }
+    if (event.ctrlKey && event.code === "KeyS") {
+      event.preventDefault();
+      if (!event.repeat) {
+        finishTextInput();
+        saveButtonRef.current?.click();
       }
-      const index = Number(digit) - 1;
-      if (event.ctrlKey && !event.altKey && TOOLS[index]) {
-        event.preventDefault();
-        (document.activeElement as HTMLElement | null)?.blur();
-        onToolChange(TOOLS[index].tool);
-      }
-      if (event.ctrlKey && !event.altKey && index === TOOLS.length) {
-        event.preventDefault();
-        flushSync(() => (document.activeElement as HTMLElement | null)?.blur());
-        cropButtonRef.current?.click();
-      }
-      if (event.altKey && !event.ctrlKey && COLORS[index]) {
+      return;
+    }
+    const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
+    if (!digit) {
+      return;
+    }
+    const index = Number(digit) - 1;
+    if (event.altKey) {
+      if (COLORS[index]) {
         event.preventDefault();
         onColorChange(COLORS[index].value);
       }
+      return;
     }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onToolChange, onColorChange]);
+    if (index > TOOLS.length) {
+      return;
+    }
+    event.preventDefault();
+    finishTextInput();
+    if (index === TOOLS.length) {
+      cropButtonRef.current?.click();
+    } else {
+      onToolChange(TOOLS[index].tool);
+    }
+  });
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => handleKeyDown(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   return (
     <div

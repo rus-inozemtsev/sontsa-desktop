@@ -85,6 +85,11 @@ export function getBox({ start, end }: Shape): Box {
   };
 }
 
+/** Returns the start and the end of a shape that fills a box. */
+export function getCorners({ x, y, width, height }: Box) {
+  return { start: { x, y }, end: { x: x + width, y: y + height } };
+}
+
 /** Returns the font size of a text. */
 export function getFontSize(shape: Shape & { type: "text" }) {
   const lineHeight = getBox(shape).height / shape.text.split("\n").length;

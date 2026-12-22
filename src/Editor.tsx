@@ -1,42 +1,40 @@
 /**
- * @see https://v2.tauri.app/develop/calling-frontend/
  * @see https://v2.tauri.app/develop/calling-rust/
  * @see https://v2.tauri.app/plugin/clipboard/
  * @see https://react.dev/reference/react/useEffect
- * @see https://react.dev/reference/react/useEffectEvent
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events
- * @see https://developer.mozilla.org/en-US/docs/Web/API/Element/paste_event
- * @see https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API/File_drag_and_drop
- * @see https://v2.tauri.app/reference/config/#dragdropenabled
  */
 import {
   type MouseEvent,
   type PointerEvent,
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { DEFAULT_COLOR } from "@/colors";
 import {
   clampPoint,
+  type CropDraft,
   cropImage,
+  getFrame,
   getUncropped,
-  isFrameMovable,
   moveFrame,
 } from "@/crop";
 import { CropBar } from "@/CropBar";
+import { CropOverlay } from "@/CropOverlay";
 import { EmptyHint } from "@/EmptyHint";
-import { getPixelScale, renderPng } from "@/png";
 import { showError } from "@/error";
+import { getPixelScale, loadImage } from "@/image";
+import { renderPng } from "@/png";
 import { ShapeFrame } from "@/ShapeFrame";
 import { ShapeView } from "@/ShapeView";
 import { type ShareApp, uploadPicture } from "@/share";
+import { TextField, type TextDraft } from "@/TextField";
 import { Toolbar } from "@/Toolbar";
 import { Button } from "@/components/ui/button";
+import { useImageInput } from "@/useImageInput";
 import { useView } from "@/useView";
 import { fitView, isFitting, toScene, type View } from "@/view";
 import {
@@ -44,12 +42,11 @@ import {
   FONT_SIZE,
   getBounds,
   getBox,
+  getCorners,
   getFontSize,
   getStrokeGeometry,
   type Handle,
-  type ImageShape,
   isTooSmall,
-  LINE_HEIGHT,
   measureText,
   moveShape,
   type Point,
@@ -59,9 +56,6 @@ import {
   type Tool,
 } from "@/shapes";
 
-/** Event that delivers a new screenshot as a data URL. */
-const SCREENSHOT_EVENT = "screenshot-captured";
-
 /** Pointer action in progress with the shape as it was at the start. */
 type Drag =
   | { type: "move"; shape: Shape; from: Point }
@@ -70,30 +64,6 @@ type Drag =
   | { type: "crop"; shape: Shape; handle: Handle; previous: Shape }
   | { type: "crop-move"; shape: Shape; from: Point }
   | { type: "pan"; view: View; from: Point };
-
-/** Crop in progress: the image before it and the frame that selects the visible part. */
-type CropDraft = { image: ImageShape; frame: Shape };
-
-/** Text that is being typed: the id, the position and the font size of its shape. */
-type TextDraft = { id: number; start: Point; fontSize: number };
-
-/** Returns the SVG path of the bounding box of a shape. */
-function getBoxPath(shape: Shape) {
-  const { x, y, width, height } = getBox(shape);
-  return `M ${x} ${y} h ${width} v ${height} h ${-width} Z`;
-}
-
-/** Returns the frame that selects the visible part of an image. */
-function getFrame({ start, end }: ImageShape): Shape {
-  return {
-    id: 0,
-    type: "rectangle",
-    color: DEFAULT_COLOR,
-    strokeWidth: STROKE_WIDTH,
-    start,
-    end,
-  };
-}
 
 /**
  * Renders a full-window editor of shapes, texts and images.
@@ -117,17 +87,18 @@ export function Editor() {
   const [tool, setTool] = useState<Tool>("select");
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [textDraft, setTextDraft] = useState<TextDraft | null>(null);
-  const [text, setText] = useState("");
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null);
   const { view, setView, isSpaceHeld, toCanvas, showActualSize } = useView(
     canvasRef,
     () => (shapes.length > 0 ? getBounds(shapes) : null),
   );
 
-  const selected =
-    tool === "select" && !cropDraft
-      ? shapes.find((shape) => shape.id === selectedId)
-      : undefined;
+  /** Tells whether the pointer selects shapes. */
+  const isSelecting = tool === "select" && !cropDraft;
+
+  const selected = isSelecting
+    ? shapes.find((shape) => shape.id === selectedId)
+    : undefined;
 
   /** Shapes without the text that is being edited and with the whole image that is being cropped. */
   const visibleShapes = shapes
@@ -172,9 +143,7 @@ export function Editor() {
    * - if it does not fit into the canvas — shows the whole image
    */
   async function addImage(url: string) {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
+    const image = await loadImage(url);
     const pixelScale = await getPixelScale(url);
     const source = { width: image.naturalWidth, height: image.naturalHeight };
     const width = source.width / pixelScale;
@@ -184,7 +153,12 @@ export function Editor() {
       x: canvas.width / 2,
       y: canvas.height / 2,
     });
-    const start = { x: center.x - width / 2, y: center.y - height / 2 };
+    const box = {
+      x: center.x - width / 2,
+      y: center.y - height / 2,
+      width,
+      height,
+    };
     setCropDraft(null);
     addShape({
       id: ++lastIdRef.current,
@@ -193,80 +167,14 @@ export function Editor() {
       source,
       crop: { x: 0, y: 0, ...source },
       color: DEFAULT_COLOR,
-      start,
-      end: { x: start.x + width, y: start.y + height },
+      ...getCorners(box),
     });
-    if (!isFitting({ width, height }, canvas, view.zoom)) {
-      setView(fitView({ ...start, width, height }, canvas));
+    if (!isFitting(box, canvas, view.zoom)) {
+      setView(fitView(box, canvas));
     }
   }
 
-  /** Adds an image that is received by an event listener and shows a message if it fails. */
-  const handleImage = useEffectEvent(async (url: string) => {
-    try {
-      await addImage(url);
-    } catch (error) {
-      await showError(error, "Failed to add the image");
-    }
-  });
-
-  /**
-   * Adds the images that are pasted or dropped.
-   *
-   * - selects the image files from the transferred data
-   * - prevents the default action if there are images
-   * - adds each image as a new layer
-   */
-  const handleTransfer = useEffectEvent(
-    async (event: Event, data: DataTransfer | null) => {
-      const images = Array.from(data?.files ?? []).filter((file) =>
-        file.type.startsWith("image/"),
-      );
-      if (images.length > 0) {
-        event.preventDefault();
-      }
-      for (const image of images) {
-        await handleImage(URL.createObjectURL(image));
-      }
-    },
-  );
-
-  useEffect(() => {
-    const unlisten = listen<string>(SCREENSHOT_EVENT, ({ payload }) =>
-      handleImage(payload),
-    );
-    return () => {
-      unlisten.then((stop) => stop());
-    };
-  }, []);
-
-  useEffect(() => {
-    function handlePaste(event: ClipboardEvent) {
-      handleTransfer(event, event.clipboardData);
-    }
-    /** Allows files to be dropped on the window. */
-    function handleDragOver(event: DragEvent) {
-      if (event.dataTransfer?.types.includes("Files")) {
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "copy";
-      }
-    }
-    /** Adds dropped images and prevents the window from opening dropped files. */
-    function handleDrop(event: DragEvent) {
-      if (event.dataTransfer?.types.includes("Files")) {
-        event.preventDefault();
-        handleTransfer(event, event.dataTransfer);
-      }
-    }
-    window.addEventListener("paste", handlePaste);
-    window.addEventListener("dragover", handleDragOver);
-    window.addEventListener("drop", handleDrop);
-    return () => {
-      window.removeEventListener("paste", handlePaste);
-      window.removeEventListener("dragover", handleDragOver);
-      window.removeEventListener("drop", handleDrop);
-    };
-  }, []);
+  useImageInput(addImage);
 
   useEffect(() => {
     if (deletableId === undefined) {
@@ -351,27 +259,23 @@ export function Editor() {
       return;
     }
     const point = getPoint(event);
+    const style = {
+      id: ++lastIdRef.current,
+      color,
+      strokeWidth: STROKE_WIDTH / view.zoom,
+    };
     if (tool === "pen") {
       const points = [point];
       const stroke: Shape = {
-        id: ++lastIdRef.current,
+        ...style,
         type: tool,
-        color,
-        strokeWidth: STROKE_WIDTH / view.zoom,
         ...getStrokeGeometry(points),
       };
       addShape(stroke);
       startDrag(event, { type: "stroke", shape: stroke, points });
       return;
     }
-    const shape: Shape = {
-      id: ++lastIdRef.current,
-      type: tool,
-      color,
-      strokeWidth: STROKE_WIDTH / view.zoom,
-      start: point,
-      end: point,
-    };
+    const shape: Shape = { ...style, type: tool, start: point, end: point };
     addShape(shape);
     startDrag(event, {
       type: "resize",
@@ -383,7 +287,7 @@ export function Editor() {
 
   /** Selects the pressed shape and starts to move it. */
   function handleShapePointerDown(event: PointerEvent, shape: Shape) {
-    if (event.button !== 0 || tool !== "select" || cropDraft) {
+    if (event.button !== 0 || !isSelecting) {
       return;
     }
     setSelectedId(shape.id);
@@ -478,10 +382,9 @@ export function Editor() {
     }
   }
 
-  /** Clears the selection and opens the text field with the initial text. */
-  function openTextField(draft: TextDraft, initialText: string) {
+  /** Clears the selection and opens the text field. */
+  function openTextField(draft: TextDraft) {
     setSelectedId(null);
-    setText(initialText);
     setTextDraft(draft);
   }
 
@@ -489,23 +392,23 @@ export function Editor() {
   function editText(shape: Shape & { type: "text" }) {
     const { x, y } = getBox(shape);
     setColor(shape.color);
-    openTextField(
-      { id: shape.id, start: { x, y }, fontSize: getFontSize(shape) },
-      shape.text,
-    );
+    openTextField({
+      id: shape.id,
+      start: { x, y },
+      fontSize: getFontSize(shape),
+      text: shape.text,
+    });
   }
 
   /** Opens an empty text field at the clicked point if the text tool is active. */
   function handleClick(event: MouseEvent) {
     if (tool === "text" && !cropDraft && !isSpaceHeld) {
-      openTextField(
-        {
-          id: ++lastIdRef.current,
-          start: getPoint(event),
-          fontSize: FONT_SIZE / view.zoom,
-        },
-        "",
-      );
+      openTextField({
+        id: ++lastIdRef.current,
+        start: getPoint(event),
+        fontSize: FONT_SIZE / view.zoom,
+        text: "",
+      });
     }
   }
 
@@ -537,16 +440,14 @@ export function Editor() {
    * - otherwise — adds a new shape
    * - closes the text field
    */
-  function commitText({ id, start, fontSize }: TextDraft) {
+  function commitText({ id, start, fontSize }: TextDraft, text: string) {
     if (text.trim()) {
-      const { width, height } = measureText(text, fontSize);
       const shape: Shape = {
         id,
         type: "text",
         text,
         color,
-        start,
-        end: { x: start.x + width, y: start.y + height },
+        ...getCorners({ ...start, ...measureText(text, fontSize) }),
       };
       if (shapes.some((item) => item.id === id)) {
         updateShape(shape);
@@ -620,7 +521,7 @@ export function Editor() {
     }
   }
 
-  let cursor = tool === "select" && !cropDraft ? "" : "cursor-crosshair";
+  let cursor = isSelecting ? "" : "cursor-crosshair";
   if (isSpaceHeld) {
     cursor = "cursor-grab active:cursor-grabbing";
   }
@@ -659,9 +560,7 @@ export function Editor() {
               <g
                 key={shape.id}
                 className={
-                  tool === "select" && !cropDraft && !isSpaceHeld
-                    ? "cursor-move"
-                    : undefined
+                  isSelecting && !isSpaceHeld ? "cursor-move" : undefined
                 }
                 onPointerDown={(event) => handleShapePointerDown(event, shape)}
                 onClick={(event) => handleShapeClick(event, shape)}
@@ -684,66 +583,28 @@ export function Editor() {
               />
             )}
             {cropDraft && (
-              <>
-                <path
-                  d={`${getBoxPath(getUncropped(cropDraft.image))} ${getBoxPath(cropDraft.frame)}`}
-                  fillRule="evenodd"
-                  pointerEvents="none"
-                  className="fill-black/50"
-                />
-                {isFrameMovable(
-                  cropDraft.image,
-                  cropDraft.frame,
-                  view.zoom,
-                ) && (
-                  <rect
-                    {...getBox(cropDraft.frame)}
-                    className={`fill-transparent ${isSpaceHeld ? "" : "cursor-move"}`}
-                    onPointerDown={(event) =>
-                      handleFramePointerDown(event, cropDraft.frame)
-                    }
-                  />
-                )}
-                <ShapeFrame
-                  shape={cropDraft.frame}
-                  zoom={view.zoom}
-                  onHandlePointerDown={(event, handle) =>
-                    startCropDrag(event, cropDraft.frame, handle)
-                  }
-                />
-              </>
+              <CropOverlay
+                draft={cropDraft}
+                zoom={view.zoom}
+                isSpaceHeld={isSpaceHeld}
+                onFramePointerDown={(event) =>
+                  handleFramePointerDown(event, cropDraft.frame)
+                }
+                onHandlePointerDown={(event, handle) =>
+                  startCropDrag(event, cropDraft.frame, handle)
+                }
+              />
             )}
           </g>
         </svg>
         {shapes.length === 0 && !textDraft && <EmptyHint />}
         {textDraft && (
-          <textarea
-            autoFocus
-            aria-label="Text"
-            value={text}
-            rows={text.split("\n").length}
-            onChange={(event) => setText(event.target.value)}
-            onFocus={(event) =>
-              event.target.setSelectionRange(text.length, text.length)
-            }
-            onBlur={() => commitText(textDraft)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.currentTarget.blur();
-              }
-            }}
-            className="absolute resize-none overflow-hidden whitespace-pre outline-none"
-            style={{
-              left: view.x + textDraft.start.x * view.zoom,
-              top: view.y + textDraft.start.y * view.zoom,
-              width:
-                (measureText(text, textDraft.fontSize).width +
-                  textDraft.fontSize) *
-                view.zoom,
-              color,
-              fontSize: textDraft.fontSize * view.zoom,
-              lineHeight: LINE_HEIGHT,
-            }}
+          <TextField
+            key={textDraft.id}
+            draft={textDraft}
+            view={view}
+            color={color}
+            onCommit={(text) => commitText(textDraft, text)}
           />
         )}
         {cropDraft && (
