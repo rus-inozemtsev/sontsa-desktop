@@ -9,6 +9,8 @@ bun install
 bun run tauri dev
 ```
 
+[Bun](https://bun.sh/docs/bundler/fullstack) bundles the interface: `scripts/dev.ts` serves it during development and `scripts/build.ts` builds it for the release. The development server uses the port from `src-tauri/tauri.conf.json` and stops with an error if this port is busy.
+
 ## Code Checks
 
 The linter, the formatter and the type checker are built into [Bun](https://bun.sh/blog/bun-v1.5), so there is nothing else to install. They need Bun 1.5 or later: run `bun upgrade` to update it.

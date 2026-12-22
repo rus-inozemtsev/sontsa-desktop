@@ -1,3 +1,8 @@
+# @see https://bun.sh/docs/bundler/fullstack
+
+[serve.static]
+plugins = ["bun-plugin-tailwind"]
+
 # @see https://bun.sh/docs/lint
 # @see https://bun.sh/docs/format
 

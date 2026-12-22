@@ -2,7 +2,7 @@
  * @see https://v2.tauri.app/plugin/updater/
  * @see https://v2.tauri.app/develop/calling-rust/
  * @see https://react.dev/reference/react/useEffect
- * @see https://vite.dev/guide/env-and-mode.html
+ * @see https://bun.sh/docs/bundler/html-static
  */
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -40,7 +40,7 @@ export function UpdateBanner() {
   const [isInstalling, setIsInstalling] = useState(false);
 
   useEffect(() => {
-    if (!import.meta.env.PROD || update) {
+    if (process.env.NODE_ENV !== "production" || update) {
       return;
     }
     let isChecking = false;

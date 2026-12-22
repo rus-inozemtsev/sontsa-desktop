@@ -5,9 +5,8 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "bun check && vite build",
-    "preview": "vite preview",
+    "dev": "bun scripts/dev.ts",
+    "build": "bun check && bun scripts/build.ts",
     "tauri": "tauri",
     "preversion": "gh auth status && ls ~/.tauri/sontsa-desktop.key",
     "version": "TAURI_SIGNING_PRIVATE_KEY=~/.tauri/sontsa-desktop.key TAURI_SIGNING_PRIVATE_KEY_PASSWORD= tauri build && bun scripts/release-files.ts",
@@ -31,14 +30,12 @@
     "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2",
     "@types/bun": "^1.5.0",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
-    "@vitejs/plugin-react": "^6.0.2",
+    "bun-plugin-tailwind": "^0.1.2",
     "tailwindcss": "^4.3.5",
-    "typescript": "~6.0.3",
-    "vite": "^8.0.16"
+    "typescript": "~6.0.3"
   }
 }
