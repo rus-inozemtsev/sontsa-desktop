@@ -668,7 +668,7 @@ export function Editor() {
           </Button>
         </div>
         <ChatPanel
-          canAttach={shapes.length > 0}
+          shapes={shapes}
           getPicture={() => renderPng(shapes, CHAT_PICTURE_SIDE)}
         />
       </div>

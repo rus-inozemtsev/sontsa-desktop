@@ -5,15 +5,23 @@
  * @see https://lucide.dev/guide/packages/lucide-react
  */
 import { type KeyboardEvent, useState } from "react";
-import { ArrowUp, ImagePlus, LoaderCircle, SquarePen, X } from "lucide-react";
+import {
+  ArrowUp,
+  Image,
+  ImagePlus,
+  LoaderCircle,
+  SquarePen,
+  X,
+} from "lucide-react";
 import { toDataUrl } from "@/chat";
 import { ChatAnswer } from "@/ChatAnswer";
 import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
+import type { Shape } from "@/shapes";
 import { useChat } from "@/useChat";
 
 type ChatPanelProps = {
-  canAttach: boolean;
+  shapes: Shape[];
   getPicture: () => Promise<ArrayBuffer>;
 };
 
@@ -22,41 +30,60 @@ type ChatPanelProps = {
  *
  * - if Claude is not installed — renders nothing
  * - if the user is not signed in — shows a button that starts the sign-in
- * - attaches the current picture when the user presses the button
+ * - attaches the canvas to the next message if it has changed since the last sent picture
+ * - lets the user remove the canvas from the message and attach it again
  * - sends the message with Enter and shows the answer while it is being written
  * - keeps the keyboard events away from the shortcuts of the editor
  */
-export function ChatPanel({ canAttach, getPicture }: ChatPanelProps) {
+export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
   const chat = useChat();
   const [text, setText] = useState("");
-  const [pictureUrl, setPictureUrl] = useState<string>();
+  const [sentShapes, setSentShapes] = useState<Shape[] | null>(null);
+  const [attachChoice, setAttachChoice] = useState<boolean | null>(null);
+  const [isPreparing, setIsPreparing] = useState(false);
 
   if (chat.access === "unavailable") {
     return null;
   }
 
+  /** Tells whether the conversation does not contain the current canvas. */
+  const isChanged = chat.messages.length === 0 || shapes !== sentShapes;
+
+  /** Tells whether the next message contains the canvas. */
+  const isAttached = shapes.length > 0 && (attachChoice ?? isChanged);
+
   const canSend =
-    !chat.isAnswering &&
-    !chat.isStopped &&
-    (text.trim() !== "" || pictureUrl !== undefined);
+    !chat.isAnswering && !chat.isStopped && !isPreparing && text.trim() !== "";
 
-  /** Attaches the current picture to the next message. */
-  async function handleAttach() {
-    try {
-      setPictureUrl(await toDataUrl(await getPicture()));
-    } catch (error) {
-      await showError(error, "Failed to attach the picture");
-    }
-  }
-
-  /** Sends the message and clears the input. */
-  function handleSend() {
+  /**
+   * Sends the message.
+   *
+   * - clears the input
+   * - renders the canvas if it is attached
+   * - if the canvas cannot be rendered — restores the text and shows a message
+   * - sends the text with the picture
+   */
+  async function handleSend() {
     if (!canSend) {
       return;
     }
-    chat.send({ text: text.trim(), pictureUrl });
     setText("");
-    setPictureUrl(undefined);
+    let pictureUrl: string | undefined;
+    if (isAttached) {
+      setIsPreparing(true);
+      try {
+        pictureUrl = await toDataUrl(await getPicture());
+        setSentShapes(shapes);
+      } catch (error) {
+        setText(text);
+        await showError(error, "Failed to attach the canvas");
+        return;
+      } finally {
+        setIsPreparing(false);
+      }
+    }
+    setAttachChoice(null);
+    chat.send({ text: text.trim(), pictureUrl });
   }
 
   /** Starts a new chat and shows a message if it fails. */
@@ -111,7 +138,7 @@ export function ChatPanel({ canAttach, getPicture }: ChatPanelProps) {
             <div className="flex flex-1 flex-col gap-4 p-4">
               {chat.messages.length === 0 && (
                 <p className="m-auto text-center text-muted-foreground">
-                  Attach the picture and ask Claude about it
+                  Ask Claude about the canvas
                 </p>
               )}
               {chat.messages.map((message, index) =>
@@ -148,25 +175,6 @@ export function ChatPanel({ canAttach, getPicture }: ChatPanelProps) {
             </div>
           </div>
           <div className="m-2 flex flex-col gap-2 rounded-lg border p-2 focus-within:border-ring">
-            {pictureUrl && (
-              <div className="relative self-start">
-                <img
-                  src={pictureUrl}
-                  alt="Picture to send"
-                  className="max-h-20 max-w-full rounded-md border object-contain"
-                />
-                <Button
-                  variant="secondary"
-                  size="icon-xs"
-                  title="Remove the picture"
-                  aria-label="Remove the picture"
-                  className="absolute top-1 right-1"
-                  onClick={() => setPictureUrl(undefined)}
-                >
-                  <X />
-                </Button>
-              </div>
-            )}
             <textarea
               aria-label="Message"
               placeholder="Message"
@@ -176,16 +184,29 @@ export function ChatPanel({ canAttach, getPicture }: ChatPanelProps) {
               className="field-sizing-content max-h-40 min-h-10 resize-none px-1 outline-none placeholder:text-muted-foreground"
             />
             <div className="flex justify-between">
-              <Button
-                variant="ghost"
-                size="sm"
-                title="Attach the current picture"
-                disabled={!canAttach}
-                onClick={handleAttach}
-              >
-                <ImagePlus />
-                Attach picture
-              </Button>
+              {isAttached ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  title="Remove the canvas from the message"
+                  onClick={() => setAttachChoice(false)}
+                >
+                  <Image />
+                  Canvas attached
+                  <X />
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  title="Attach the canvas to the message"
+                  disabled={shapes.length === 0}
+                  onClick={() => setAttachChoice(true)}
+                >
+                  <ImagePlus />
+                  Attach canvas
+                </Button>
+              )}
               <Button
                 size="icon-sm"
                 title="Send"
