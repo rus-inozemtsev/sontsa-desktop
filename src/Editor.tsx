@@ -736,7 +736,7 @@ export function Editor() {
           <svg
             ref={svgRef}
             aria-label="Editor"
-            className={`size-full touch-none select-none ${cursor}`}
+            className={`size-full touch-none will-change-transform select-none ${cursor}`}
             onPointerDownCapture={handlePointerDownCapture}
             onPointerDown={handleScenePointerDown}
             onPointerMove={handlePointerMove}
