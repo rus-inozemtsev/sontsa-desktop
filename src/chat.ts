@@ -6,6 +6,7 @@
  * @see https://developer.mozilla.org/en-US/docs/Web/API/FileReader/readAsDataURL
  */
 import type { McpMessage } from "@/canvasTools";
+import type { Point, Shape } from "@/shapes";
 
 /** Message of the conversation. */
 export type ChatMessage = {
@@ -13,11 +14,19 @@ export type ChatMessage = {
   text: string;
 };
 
-/** Text label of the canvas. */
-export type Label = { id: number; text: string };
+/** Position of an object in the pixels of the picture. */
+export type ObjectPosition = { start: Point; end: Point };
 
-/** Change of the canvas since the previous message: a data URL of its picture with its labels, or null if it is empty now. */
-export type CanvasUpdate = { picture: string; labels: Label[] } | null;
+/** Object of the canvas with its position before the last changes that Claude made, if there were any. */
+export type CanvasObject = ObjectPosition & {
+  id: number;
+  type: Shape["type"];
+  text?: string;
+  previous?: ObjectPosition;
+};
+
+/** Change of the canvas since the previous message: a data URL of its picture with its objects, or null if it is empty now. */
+export type CanvasUpdate = { picture: string; objects: CanvasObject[] } | null;
 
 /** Text that tells Claude that the canvas has no content. */
 const EMPTY_CANVAS_NOTE = "[The canvas is empty now]";
@@ -49,7 +58,7 @@ export function toDataUrl(picture: ArrayBuffer) {
 /**
  * Builds the input for a user message.
  *
- * - changed canvas — adds its picture and the list of its labels
+ * - changed canvas — adds its picture and the list of its objects
  * - emptied canvas — adds a note about it
  * - unchanged canvas — adds nothing
  * - adds the text
@@ -59,14 +68,14 @@ export function createInput(text: string, canvas?: CanvasUpdate) {
   if (canvas === null) {
     content.push({ type: "text", text: EMPTY_CANVAS_NOTE });
   } else if (canvas) {
-    const { picture, labels } = canvas;
+    const { picture, objects } = canvas;
     const data = picture.slice(picture.indexOf(",") + 1);
     content.push(
       {
         type: "image",
         source: { type: "base64", media_type: "image/png", data },
       },
-      { type: "text", text: `[Text labels: ${JSON.stringify(labels)}]` },
+      { type: "text", text: `[Objects: ${JSON.stringify(objects)}]` },
     );
   }
   content.push({ type: "text", text });

@@ -12,6 +12,7 @@ import {
   isTooSmall,
   moveLayer,
   moveShape,
+  placeShape,
   resizeShape,
   type Shape,
 } from "@/shapes";
@@ -169,5 +170,39 @@ describe("moveLayer", () => {
   test("keeps the order at the top and at the bottom", () => {
     expect(getOrder(4, 1)).toEqual([1, 2, 3, 4]);
     expect(getOrder(1, -1)).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe("placeShape", () => {
+  const start = { x: 0, y: 5 };
+  const end = { x: 40, y: 45 };
+
+  test("changes both points of a rectangle", () => {
+    expect(placeShape(rectangle, start, end)).toEqual({
+      ...rectangle,
+      start,
+      end,
+    });
+  });
+
+  test("moves the whole shape without the end point", () => {
+    const flipped = {
+      ...rectangle,
+      start: rectangle.end,
+      end: rectangle.start,
+    };
+    expect(getBox(placeShape(flipped, start))).toEqual({
+      ...start,
+      width: 100,
+      height: 50,
+    });
+  });
+
+  test("keeps the size of an image", () => {
+    expect(getBox(placeShape(image, start, end))).toEqual({
+      ...start,
+      width: 200,
+      height: 100,
+    });
   });
 });

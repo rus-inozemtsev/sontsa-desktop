@@ -14,6 +14,7 @@ import {
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { type CanvasUpdate, toDataUrl } from "@/chat";
 import { ChatPanel } from "@/ChatPanel";
 import { DEFAULT_COLOR } from "@/colors";
 import {
@@ -29,6 +30,13 @@ import { CropOverlay } from "@/CropOverlay";
 import { EmptyHint } from "@/EmptyHint";
 import { showError } from "@/error";
 import { getPixelScale, loadImage } from "@/image";
+import {
+  CLAUDE_LIMITS,
+  fromPicture,
+  getPictureFrame,
+  type PictureFrame,
+  toPicture,
+} from "@/pictureFrame";
 import { IS_MAC } from "@/platform";
 import { renderPng } from "@/png";
 import { ShapeFrame } from "@/ShapeFrame";
@@ -47,12 +55,14 @@ import {
   getBox,
   getCorners,
   getFontSize,
+  getPosition,
   getStrokeGeometry,
   type Handle,
   isTooSmall,
   measureText,
   moveLayer,
   moveShape,
+  placeShape,
   type Point,
   replaceText,
   resizeShape,
@@ -67,8 +77,12 @@ const LAYER_DIRECTIONS: Record<string, number> = {
   BracketRight: 1,
 };
 
-/** Largest side of a picture for the chat in pixels. */
-const CHAT_PICTURE_SIDE = 2000;
+/** Frame of the last picture for the chat and the shapes before the last changes of the chat. */
+type ChatMoves = {
+  frame: PictureFrame | null;
+  previous: Map<number, Shape>;
+  isFinished: boolean;
+};
 
 /** Pointer action in progress with the shape as it was at the start. */
 type Drag =
@@ -90,13 +104,18 @@ type Drag =
  * - crops an image
  * - moves and scales the visible part of the scene
  * - saves, copies and shares the scene as a PNG picture
- * - passes the scene as a PNG picture to the chat and lets the chat change the texts
+ * - passes the scene to the chat and lets the chat change the texts and move the shapes
  */
 export function Editor() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const lastIdRef = useRef(0);
+  const chatMovesRef = useRef<ChatMoves>({
+    frame: null,
+    previous: new Map(),
+    isFinished: false,
+  });
   const [shapes, setShapes] = useState<Shape[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [tool, setTool] = useState<Tool>("select");
@@ -137,11 +156,16 @@ export function Editor() {
     setSelectedId(shape.id);
   }
 
+  /** Changes the shape with an id. */
+  function changeShape(id: number, change: (shape: Shape) => Shape) {
+    setShapes((current) =>
+      current.map((item) => (item.id === id ? change(item) : item)),
+    );
+  }
+
   /** Replaces the shape that has the same id. */
   function updateShape(shape: Shape) {
-    setShapes((current) =>
-      current.map((item) => (item.id === shape.id ? shape : item)),
-    );
+    changeShape(shape.id, () => shape);
   }
 
   /** Removes a shape and clears the selection. */
@@ -495,24 +519,100 @@ export function Editor() {
   }
 
   /**
-   * Replaces the text of a shape at the request of the chat.
+   * Returns the content of the scene for the chat.
    *
-   * - if there is no such text or the user is changing it — throws an error
-   * - otherwise — updates the shape
+   * - no shapes — returns null
+   * - renders the picture and remembers its frame
+   * - lists the shapes in the pixels of the picture, with their positions before the last changes of the chat
    */
-  function editTextFromChat(id: number, text: string) {
+  async function getCanvas(): Promise<CanvasUpdate> {
+    if (shapes.length === 0) {
+      return null;
+    }
+    const frame = getPictureFrame(shapes, CLAUDE_LIMITS);
+    const picture = await toDataUrl(await renderPng(shapes, frame));
+    const { previous } = chatMovesRef.current;
+    chatMovesRef.current = { frame, previous, isFinished: true };
+    const describe = (shape: Shape) => {
+      const { start, end } = getPosition(shape);
+      return { start: toPicture(frame, start), end: toPicture(frame, end) };
+    };
+    const objects = shapes.map((shape) => {
+      const previousShape = previous.get(shape.id);
+      return {
+        id: shape.id,
+        type: shape.type,
+        ...describe(shape),
+        text: shape.type === "text" ? shape.text : undefined,
+        previous: previousShape && describe(previousShape),
+      };
+    });
+    return { picture, objects };
+  }
+
+  /**
+   * Returns the shape that the chat wants to change.
+   *
+   * - if there is no such shape or the user is changing it — throws an error
+   */
+  function getShapeForChat(id: number) {
     const shape = shapes.find((item) => item.id === id);
-    if (shape?.type !== "text") {
-      throw new Error("There is no text label with this id");
+    if (!shape) {
+      throw new Error("There is no object with this id");
     }
     const drag = dragRef.current;
     if (
       textDraft?.id === id ||
+      cropDraft?.image.id === id ||
       (drag && "shape" in drag && drag.shape.id === id)
     ) {
-      throw new Error("The user is changing this label now");
+      throw new Error("The user is changing this object now");
     }
-    updateShape(replaceText(shape, text));
+    return shape;
+  }
+
+  /** Replaces the text of a shape at the request of the chat. */
+  function editTextFromChat(id: number, text: string) {
+    if (getShapeForChat(id).type !== "text") {
+      throw new Error("This object is not a text");
+    }
+    changeShape(id, (shape) =>
+      shape.type === "text" ? replaceText(shape, text) : shape,
+    );
+  }
+
+  /**
+   * Moves a shape at the request of the chat.
+   *
+   * - converts the points from the pixels of the last picture
+   * - if the shape becomes too small — throws an error
+   * - remembers the position before the first change after a message
+   * - updates the shape
+   */
+  function moveObjectFromChat(id: number, start: Point, end?: Point) {
+    const shape = getShapeForChat(id);
+    const moves = chatMovesRef.current;
+    const { frame } = moves;
+    if (!frame) {
+      throw new Error("There is no picture of the canvas");
+    }
+    const place = (item: Shape) =>
+      placeShape(
+        item,
+        fromPicture(frame, start),
+        end && fromPicture(frame, end),
+      );
+    if (isTooSmall(place(shape), 1)) {
+      throw new Error("The object would be too small");
+    }
+    if (moves.isFinished) {
+      moves.previous = new Map();
+      moves.isFinished = false;
+    }
+    if (!moves.previous.has(id)) {
+      moves.previous.set(id, shape);
+    }
+    changeShape(id, place);
   }
 
   /** Starts to crop an image or cancels the crop in progress. */
@@ -691,8 +791,11 @@ export function Editor() {
         </div>
         <ChatPanel
           shapes={shapes}
-          getPicture={() => renderPng(shapes, CHAT_PICTURE_SIDE)}
-          actions={{ editText: editTextFromChat }}
+          getCanvas={getCanvas}
+          actions={{
+            editText: editTextFromChat,
+            moveObject: moveObjectFromChat,
+          }}
         />
       </div>
     </div>

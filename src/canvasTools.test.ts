@@ -15,18 +15,20 @@ function callEditText(
       method: "tools/call",
       params: { name: "edit_text", arguments: input },
     },
-    { editText },
+    { editText, moveObject: mock() },
   );
 }
 
 describe("handleMcpMessage", () => {
-  test("lists only the tool that edits a text", () => {
+  test("lists the tools", () => {
     const { id, result } = handleMcpMessage(
       { id: 7, method: "tools/list" },
-      { editText: mock() },
+      { editText: mock(), moveObject: mock() },
     );
     expect(id).toBe(7);
-    expect(result).toMatchObject({ tools: [{ name: "edit_text" }] });
+    expect(result).toMatchObject({
+      tools: [{ name: "edit_text" }, { name: "move_object" }],
+    });
   });
 
   test("edits a text", () => {
@@ -53,10 +55,28 @@ describe("handleMcpMessage", () => {
     });
   });
 
+  test("moves an object and rejects an invalid point", () => {
+    const moveObject = mock();
+    const call = (input: object) =>
+      handleMcpMessage(
+        {
+          id: 1,
+          method: "tools/call",
+          params: { name: "move_object", arguments: input },
+        },
+        { editText: mock(), moveObject },
+      ).result;
+    const start = { x: 1, y: 2 };
+    expect(call({ id: 3, start })).not.toHaveProperty("isError");
+    expect(moveObject).toHaveBeenCalledWith(3, start, undefined);
+    expect(call({ id: 3, start: { x: 1 } })).toMatchObject({ isError: true });
+    expect(moveObject).toHaveBeenCalledTimes(1);
+  });
+
   test("rejects an unknown tool", () => {
     const { result } = handleMcpMessage(
       { id: 1, method: "tools/call", params: { name: "remove" } },
-      { editText: mock() },
+      { editText: mock(), moveObject: mock() },
     );
     expect(result).toMatchObject({ isError: true });
   });

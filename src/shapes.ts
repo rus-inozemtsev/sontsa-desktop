@@ -96,13 +96,6 @@ export function getFontSize(shape: Shape & { type: "text" }) {
   return lineHeight / LINE_HEIGHT;
 }
 
-/** Returns the ids and the texts of all text shapes. */
-export function getLabels(shapes: Shape[]) {
-  return shapes.flatMap((shape) =>
-    shape.type === "text" ? [{ id: shape.id, text: shape.text }] : [],
-  );
-}
-
 /** Tells whether both sides of a shape on the screen are smaller than the smallest side. */
 export function isTooSmall(shape: Shape, zoom: number) {
   const { width, height } = getBox(shape);
@@ -156,6 +149,32 @@ export function moveShape(shape: Shape, dx: number, dy: number): Shape {
     start: { x: shape.start.x + dx, y: shape.start.y + dy },
     end: { x: shape.end.x + dx, y: shape.end.y + dy },
   };
+}
+
+/** Returns the points that define the position of a shape: both ends of a line, or the top left and the bottom right corner. */
+export function getPosition(shape: Shape) {
+  const { start, end } = shape;
+  return isLinear(shape) ? { start, end } : getCorners(getBox(shape));
+}
+
+/**
+ * Places a shape at a position.
+ *
+ * - line, arrow, rectangle or ellipse with both points — changes both points
+ * - otherwise — moves the whole shape to the start point and keeps its size
+ */
+export function placeShape(shape: Shape, start: Point, end?: Point): Shape {
+  const canResize =
+    isLinear(shape) || shape.type === "rectangle" || shape.type === "ellipse";
+  if (end && canResize) {
+    return { ...shape, start, end };
+  }
+  const position = getPosition(shape);
+  return moveShape(
+    shape,
+    start.x - position.start.x,
+    start.y - position.start.y,
+  );
 }
 
 /**

@@ -11,17 +11,28 @@ import {
 } from "@/chat";
 
 describe("createInput", () => {
-  test("puts the picture and the labels before the text", () => {
+  test("puts the picture and the objects before the text", () => {
     const input = createInput("What is this?", {
       picture: "data:image/png;base64,AAAA",
-      labels: [{ id: 3, text: "Helo" }],
+      objects: [
+        {
+          id: 3,
+          type: "text",
+          start: { x: 1, y: 2 },
+          end: { x: 3, y: 4 },
+          text: "Helo",
+        },
+      ],
     });
     expect(input.message.content).toEqual([
       {
         type: "image",
         source: { type: "base64", media_type: "image/png", data: "AAAA" },
       },
-      { type: "text", text: '[Text labels: [{"id":3,"text":"Helo"}]]' },
+      {
+        type: "text",
+        text: '[Objects: [{"id":3,"type":"text","start":{"x":1,"y":2},"end":{"x":3,"y":4},"text":"Helo"}]]',
+      },
       { type: "text", text: "What is this?" },
     ]);
   });

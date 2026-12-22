@@ -7,17 +7,17 @@
 import { type KeyboardEvent, useState } from "react";
 import { ArrowUp, LoaderCircle, SquarePen } from "lucide-react";
 import type { CanvasActions } from "@/canvasTools";
-import { type CanvasUpdate, toDataUrl } from "@/chat";
+import type { CanvasUpdate } from "@/chat";
 import { ChatAnswer } from "@/ChatAnswer";
 import { ChatInstallHint } from "@/ChatInstallHint";
 import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
-import { getLabels, type Shape } from "@/shapes";
+import type { Shape } from "@/shapes";
 import { useChat } from "@/useChat";
 
 type ChatPanelProps = {
   shapes: Shape[];
-  getPicture: () => Promise<ArrayBuffer>;
+  getCanvas: () => Promise<CanvasUpdate>;
   actions: CanvasActions;
 };
 
@@ -30,7 +30,7 @@ type ChatPanelProps = {
  * - sends the message with Enter and shows the answer while it is being written
  * - keeps the keyboard events away from the shortcuts of the editor
  */
-export function ChatPanel({ shapes, getPicture, actions }: ChatPanelProps) {
+export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
   const chat = useChat(actions);
   const [text, setText] = useState("");
   const [sentShapes, setSentShapes] = useState<Shape[] | null>(null);
@@ -66,13 +66,7 @@ export function ChatPanel({ shapes, getPicture, actions }: ChatPanelProps) {
     if (isChanged) {
       setIsPreparing(true);
       try {
-        canvas =
-          shapes.length > 0
-            ? {
-                picture: await toDataUrl(await getPicture()),
-                labels: getLabels(shapes),
-              }
-            : null;
+        canvas = await getCanvas();
         setSentShapes(shapes);
       } catch (error) {
         setText(text);
