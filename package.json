@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "preversion": "gh auth status",
-    "version": "tauri build",
-    "postversion": "git push --follow-tags && gh release create v$npm_package_version src-tauri/target/release/bundle/dmg/Sontsa_${npm_package_version}_*.dmg --repo rus-inozemtsev/sontsa-desktop --verify-tag --generate-notes",
+    "version": "tauri build && cd src-tauri/target/release/bundle/dmg && mv Sontsa_${npm_package_version}_aarch64.dmg sontsa_${npm_package_version}_aarch64.dmg",
+    "postversion": "git push --follow-tags && gh release create v$npm_package_version src-tauri/target/release/bundle/dmg/sontsa_${npm_package_version}_aarch64.dmg --repo rus-inozemtsev/sontsa-desktop --verify-tag --generate-notes",
     "release": "bun pm version"
   },
   "dependencies": {

@@ -50,7 +50,12 @@ Use `minor`, `major` or an exact version instead of `patch` when needed. The com
 - pushes the commit and the tag to GitHub
 - publishes a GitHub release with the `.dmg` file
 
-The `.dmg` and `.app` files are in `src-tauri/target/release/bundle/`.
+The `.dmg` and `.app` files are in `src-tauri/target/release/bundle/`. The name of the `.dmg` file is in lowercase: `sontsa_<version>_aarch64.dmg`.
+
+The app has an ad-hoc signature and is not notarized by Apple. After a download from the internet, macOS blocks the first start. To allow it:
+
+1. Open the app and click **Done** in the warning.
+2. Open **System Settings → Privacy & Security** and click **Open Anyway**.
 
 If the build fails, no commit or tag is created. Run `git restore package.json` before the next attempt.
 
