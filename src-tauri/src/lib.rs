@@ -1,0 +1,138 @@
+//! @see https://v2.tauri.app/develop/calling-frontend/
+//! @see https://v2.tauri.app/plugin/global-shortcut/
+//! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindow.html
+
+mod export;
+#[cfg(target_os = "macos")]
+mod screenshot;
+
+#[cfg(desktop)]
+use tauri::{AppHandle, Manager, PhysicalSize};
+#[cfg(desktop)]
+use tauri_plugin_global_shortcut::{
+    Builder, Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
+};
+
+/// Modifier keys shared by all global shortcuts.
+#[cfg(desktop)]
+const BASE_MODIFIERS: Modifiers = Modifiers::CONTROL
+    .union(Modifiers::ALT)
+    .union(Modifiers::SUPER);
+
+/// Event that delivers a new screenshot to the editor as a data URL.
+#[cfg(target_os = "macos")]
+const SCREENSHOT_EVENT: &str = "screenshot-captured";
+
+/// Gives the main window the proportions of the monitor on which it is opened.
+///
+/// - finds the monitor that contains the window
+/// - keeps the window width and calculates the height from the monitor proportions
+/// - resizes the window
+#[cfg(desktop)]
+fn match_monitor_proportions(app: &AppHandle) -> tauri::Result<()> {
+    let Some(window) = app.get_webview_window("main") else {
+        return Ok(());
+    };
+    let Some(monitor) = window.current_monitor()? else {
+        return Ok(());
+    };
+    let PhysicalSize { width, .. } = window.inner_size()?;
+    let height = width * monitor.size().height / monitor.size().width;
+    window.set_size(PhysicalSize::new(width, height))
+}
+
+/// Brings the main window to the front.
+///
+/// - restores the window if it is minimized
+/// - shows the window if it is hidden
+/// - gives the window keyboard focus
+#[cfg(desktop)]
+fn focus_main_window(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let result = window
+        .unminimize()
+        .and_then(|_| window.show())
+        .and_then(|_| window.set_focus());
+    if let Err(error) = result {
+        eprintln!("Failed to focus the main window: {error}");
+    }
+}
+
+/// Sends a new screenshot to the editor.
+///
+/// - runs the capture function on a background thread
+/// - emits the screenshot event if there is an image
+/// - logs an error if a step fails
+#[cfg(target_os = "macos")]
+fn send_screenshot(
+    app: &AppHandle,
+    capture: fn() -> Result<Option<String>, Box<dyn std::error::Error>>,
+) {
+    use tauri::Emitter;
+
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let result = capture().and_then(|image| {
+            if let Some(image) = image {
+                app.emit(SCREENSHOT_EVENT, image)?;
+            }
+            Ok(())
+        });
+        if let Err(error) = result {
+            eprintln!("Failed to take a screenshot: {error}");
+        }
+    });
+}
+
+/// Registers a global shortcut made of the base modifiers and a key.
+///
+/// - binds the key press event to the action
+/// - logs a warning if the shortcut cannot be registered
+#[cfg(desktop)]
+fn register_shortcut(app: &AppHandle, key: Code, action: fn(&AppHandle)) {
+    let shortcut = Shortcut::new(Some(BASE_MODIFIERS), key);
+    let registration = app
+        .global_shortcut()
+        .on_shortcut(shortcut, move |app, _shortcut, event| {
+            if event.state() == ShortcutState::Pressed {
+                action(app);
+            }
+        });
+    if let Err(error) = registration {
+        eprintln!("Global shortcut {shortcut} is not available: {error}");
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![export::save_png])
+        .setup(|_app| {
+            #[cfg(desktop)]
+            {
+                let app = _app.handle();
+                match_monitor_proportions(app)?;
+                app.plugin(Builder::new().build())?;
+                register_shortcut(app, Code::Space, focus_main_window);
+                #[cfg(target_os = "macos")]
+                {
+                    register_shortcut(app, Code::Digit0, |app| {
+                        send_screenshot(app, screenshot::capture_active_display)
+                    });
+                    register_shortcut(app, Code::Digit9, |app| {
+                        send_screenshot(app, screenshot::capture_selected_window)
+                    });
+                    register_shortcut(app, Code::Digit8, |app| {
+                        send_screenshot(app, screenshot::capture_selected_area)
+                    });
+                }
+            }
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
