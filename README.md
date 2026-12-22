@@ -73,7 +73,7 @@ If the build fails, no commit or tag is created. Run `git restore package.json` 
 
 ## Updates
 
-The app checks the latest GitHub release at the start and at a regular interval. It downloads a new version in the background and then shows a message with the **Restart** button, which installs the new version and restarts the app. The check is off in development mode.
+The app checks the latest GitHub release at the start and at a regular interval. It downloads a new version in the background and then shows a message with the **Restart** button, which installs the new version and restarts the app. At its first start, a new version comes to the front. The check is off in development mode.
 
 ## Images and Texts
 

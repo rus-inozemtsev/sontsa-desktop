@@ -3,6 +3,8 @@
 //! @see https://v2.tauri.app/plugin/updater/
 //! @see https://docs.rs/tauri/latest/tauri/struct.AppHandle.html#method.restart
 //! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindow.html
+//! @see https://docs.rs/tauri/latest/tauri/process/fn.current_binary.html
+//! @see https://ss64.com/mac/open.html
 
 mod clipboard;
 mod export;
@@ -125,6 +127,34 @@ fn restart(app: tauri::AppHandle) {
     app.restart();
 }
 
+/// Brings the app to the front while another app is active.
+///
+/// - finds the bundle of the app
+/// - asks the system to open the bundle, which activates the running app
+/// - returns a text of the error if it fails
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn activate(app: AppHandle) -> Result<(), String> {
+    let binary = tauri::process::current_binary(&app.env()).map_err(|error| error.to_string())?;
+    let bundle = binary
+        .ancestors()
+        .find(|path| path.extension().is_some_and(|extension| extension == "app"))
+        .ok_or("the app has no bundle")?;
+    std::process::Command::new("/usr/bin/open")
+        .arg("-a")
+        .arg(bundle)
+        .status()
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+/// Brings the main window to the front.
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+fn activate(app: AppHandle) {
+    focus_main_window(&app);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -132,6 +162,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            activate,
             clipboard::copy_png,
             export::save_png,
             restart,
