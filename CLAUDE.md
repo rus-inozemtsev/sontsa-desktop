@@ -4,3 +4,4 @@
 - Give every keyboard shortcut a variant for each platform.
 - Make every pointer action available with a mouse, not only with a trackpad.
 - Take fractional display scales into account wherever pixels are converted to screen points.
+- When asked to make a release, make it at once and do not ask for a confirmation.
