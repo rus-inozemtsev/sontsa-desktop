@@ -11,6 +11,12 @@ export type ChatMessage = {
   text: string;
 };
 
+/** Change of the canvas since the previous message: a data URL of its picture, or null if it is empty now. */
+export type CanvasUpdate = string | null;
+
+/** Text that tells Claude that the canvas has no content. */
+const EMPTY_CANVAS_NOTE = "[The canvas is empty now]";
+
 /** Meaning of an output line: a part of the answer or the end of the answer. */
 export type ChatOutput =
   { type: "text"; text: string } | { type: "end"; error?: string };
@@ -33,13 +39,17 @@ export function toDataUrl(picture: ArrayBuffer) {
 /**
  * Builds the input for a user message.
  *
- * - adds the picture if there is one
+ * - changed canvas — adds its picture
+ * - emptied canvas — adds a note about it
+ * - unchanged canvas — adds nothing
  * - adds the text
  */
-export function createInput(text: string, pictureUrl?: string) {
+export function createInput(text: string, canvas?: CanvasUpdate) {
   const content: object[] = [];
-  if (pictureUrl) {
-    const data = pictureUrl.slice(pictureUrl.indexOf(",") + 1);
+  if (canvas === null) {
+    content.push({ type: "text", text: EMPTY_CANVAS_NOTE });
+  } else if (canvas) {
+    const data = canvas.slice(canvas.indexOf(",") + 1);
     content.push({
       type: "image",
       source: { type: "base64", media_type: "image/png", data },

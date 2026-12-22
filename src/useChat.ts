@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import {
   appendAnswer,
+  type CanvasUpdate,
   type ChatMessage,
   createInput,
   isSignInError,
@@ -116,15 +117,15 @@ export function useChat() {
     }
   }
 
-  /** Shows a user message and sends it to Claude with the picture if there is one. */
-  async function send(text: string, pictureUrl?: string) {
+  /** Shows a user message and sends it to Claude with the change of the canvas if there is one. */
+  async function send(text: string, canvas?: CanvasUpdate) {
     setMessages((current) => [...current, { role: "user", text }]);
     setIsAnswering(true);
     setError(null);
     try {
       await start();
       await invoke("send_chat_message", {
-        message: createInput(text, pictureUrl),
+        message: createInput(text, canvas),
       });
     } catch (reason) {
       fail(reason);

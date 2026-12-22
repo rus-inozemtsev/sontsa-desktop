@@ -5,8 +5,8 @@
  * @see https://lucide.dev/guide/packages/lucide-react
  */
 import { type KeyboardEvent, useState } from "react";
-import { ArrowUp, Eye, EyeOff, LoaderCircle, SquarePen } from "lucide-react";
-import { toDataUrl } from "@/chat";
+import { ArrowUp, LoaderCircle, SquarePen } from "lucide-react";
+import { type CanvasUpdate, toDataUrl } from "@/chat";
 import { ChatAnswer } from "@/ChatAnswer";
 import { ChatInstallHint } from "@/ChatInstallHint";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,6 @@ type ChatPanelProps = {
  * - if Claude Code is not installed — renders the hint about it instead
  * - if the user is not signed in — shows a button that starts the sign-in
  * - sends the canvas with a message if it has changed since the last sent picture
- * - lets the user turn the sending of the canvas off and on
  * - sends the message with Enter and shows the answer while it is being written
  * - keeps the keyboard events away from the shortcuts of the editor
  */
@@ -33,7 +32,6 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
   const chat = useChat();
   const [text, setText] = useState("");
   const [sentShapes, setSentShapes] = useState<Shape[] | null>(null);
-  const [isShared, setIsShared] = useState(true);
   const [isPreparing, setIsPreparing] = useState(false);
 
   if (chat.access === "unknown") {
@@ -46,9 +44,6 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
   /** Tells whether the conversation does not contain the current canvas. */
   const isChanged = chat.messages.length === 0 || shapes !== sentShapes;
 
-  /** Tells whether the next message contains the canvas. */
-  const isAttached = isShared && shapes.length > 0 && isChanged;
-
   const canSend =
     !chat.isAnswering && !chat.isStopped && !isPreparing && text.trim() !== "";
 
@@ -56,20 +51,20 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
    * Sends the message.
    *
    * - clears the input
-   * - renders the canvas if the message must contain it
+   * - renders the canvas if it has changed
    * - if the canvas cannot be rendered — restores the text and shows a message
-   * - sends the text with the picture
+   * - sends the text with the change of the canvas
    */
   async function handleSend() {
     if (!canSend) {
       return;
     }
     setText("");
-    let pictureUrl: string | undefined;
-    if (isAttached) {
+    let canvas: CanvasUpdate | undefined;
+    if (isChanged) {
       setIsPreparing(true);
       try {
-        pictureUrl = await toDataUrl(await getPicture());
+        canvas = shapes.length > 0 ? await toDataUrl(await getPicture()) : null;
         setSentShapes(shapes);
       } catch (error) {
         setText(text);
@@ -79,7 +74,7 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
         setIsPreparing(false);
       }
     }
-    chat.send(text.trim(), pictureUrl);
+    chat.send(text.trim(), canvas);
   }
 
   /** Starts a new chat and shows a message if it fails. */
@@ -162,28 +157,13 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
           <div className="m-2 flex flex-col gap-2 rounded-lg border p-2 focus-within:border-ring">
             <textarea
               aria-label="Message"
-              placeholder="Message"
+              placeholder="Ask about the canvas"
               value={text}
               onChange={(event) => setText(event.target.value)}
               onKeyDown={handleInputKeyDown}
               className="field-sizing-content max-h-40 min-h-10 resize-none px-1 outline-none placeholder:text-muted-foreground"
             />
-            <div className="flex justify-between">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title={
-                  isShared
-                    ? "Claude sees the canvas. Click to hide it"
-                    : "Claude does not see the canvas. Click to show it"
-                }
-                aria-label="Show the canvas to Claude"
-                aria-pressed={isShared}
-                className={isShared ? undefined : "text-muted-foreground"}
-                onClick={() => setIsShared(!isShared)}
-              >
-                {isShared ? <Eye /> : <EyeOff />}
-              </Button>
+            <div className="flex justify-end">
               <Button
                 size="icon-sm"
                 title="Send"

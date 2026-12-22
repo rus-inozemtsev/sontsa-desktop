@@ -16,7 +16,11 @@ describe("createInput", () => {
     ]);
   });
 
-  test("leaves out a missing picture", () => {
+  test("tells that the canvas is empty", () => {
+    expect(createInput("Hi", null).message.content).toHaveLength(2);
+  });
+
+  test("leaves out an unchanged canvas", () => {
     expect(createInput("Hi").message.content).toEqual([
       { type: "text", text: "Hi" },
     ]);
