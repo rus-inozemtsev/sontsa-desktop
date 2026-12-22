@@ -2,8 +2,10 @@
  * @see https://code.claude.com/docs/en/headless
  * @see https://platform.claude.com/docs/en/build-with-claude/streaming
  * @see https://platform.claude.com/docs/en/build-with-claude/vision
+ * @see https://code.claude.com/docs/en/agent-sdk/custom-tools
  * @see https://developer.mozilla.org/en-US/docs/Web/API/FileReader/readAsDataURL
  */
+import type { McpMessage } from "@/canvasTools";
 
 /** Message of the conversation. */
 export type ChatMessage = {
@@ -11,15 +13,23 @@ export type ChatMessage = {
   text: string;
 };
 
-/** Change of the canvas since the previous message: a data URL of its picture, or null if it is empty now. */
-export type CanvasUpdate = string | null;
+/** Text label of the canvas. */
+export type Label = { id: number; text: string };
+
+/** Change of the canvas since the previous message: a data URL of its picture with its labels, or null if it is empty now. */
+export type CanvasUpdate = { picture: string; labels: Label[] } | null;
 
 /** Text that tells Claude that the canvas has no content. */
 const EMPTY_CANVAS_NOTE = "[The canvas is empty now]";
 
-/** Meaning of an output line: a part of the answer or the end of the answer. */
+/** Text that separates the parts of an answer before and after a tool call. */
+const PARAGRAPH_BREAK = "\n\n";
+
+/** Meaning of an output line: a part of the answer, a message for the canvas tools or the end of the answer. */
 export type ChatOutput =
-  { type: "text"; text: string } | { type: "end"; error?: string };
+  | { type: "text"; text: string }
+  | { type: "mcp"; requestId: string; message: McpMessage }
+  | { type: "end"; error?: string };
 
 /** Tells whether an error of Claude asks the user to sign in. */
 export function isSignInError(error: string) {
@@ -39,7 +49,7 @@ export function toDataUrl(picture: ArrayBuffer) {
 /**
  * Builds the input for a user message.
  *
- * - changed canvas — adds its picture
+ * - changed canvas — adds its picture and the list of its labels
  * - emptied canvas — adds a note about it
  * - unchanged canvas — adds nothing
  * - adds the text
@@ -49,19 +59,37 @@ export function createInput(text: string, canvas?: CanvasUpdate) {
   if (canvas === null) {
     content.push({ type: "text", text: EMPTY_CANVAS_NOTE });
   } else if (canvas) {
-    const data = canvas.slice(canvas.indexOf(",") + 1);
-    content.push({
-      type: "image",
-      source: { type: "base64", media_type: "image/png", data },
-    });
+    const { picture, labels } = canvas;
+    const data = picture.slice(picture.indexOf(",") + 1);
+    content.push(
+      {
+        type: "image",
+        source: { type: "base64", media_type: "image/png", data },
+      },
+      { type: "text", text: `[Text labels: ${JSON.stringify(labels)}]` },
+    );
   }
   content.push({ type: "text", text });
   return { type: "user", message: { role: "user", content } };
 }
 
+/** Builds the input that answers a message for the canvas tools. */
+export function createMcpInput(requestId: string, response: object) {
+  return {
+    type: "control_response",
+    response: {
+      subtype: "success",
+      request_id: requestId,
+      response: { mcp_response: response },
+    },
+  };
+}
+
 /**
  * Reads a line of the output.
  *
+ * - message for the canvas tools — returns the message
+ * - start of a text — returns a paragraph break
  * - part of a text — returns the text
  * - result — returns the end of the answer with the error if there is one
  * - other lines — returns nothing
@@ -76,7 +104,23 @@ export function parseOutput(line: string): ChatOutput | null {
         : undefined,
     };
   }
-  const delta = output.type === "stream_event" ? output.event.delta : null;
+  if (
+    output.type === "control_request" &&
+    output.request.subtype === "mcp_message"
+  ) {
+    return {
+      type: "mcp",
+      requestId: output.request_id,
+      message: output.request.message,
+    };
+  }
+  if (output.type !== "stream_event") {
+    return null;
+  }
+  const { content_block: block, delta } = output.event;
+  if (block?.type === "text") {
+    return { type: "text", text: PARAGRAPH_BREAK };
+  }
   return delta?.type === "text_delta"
     ? { type: "text", text: delta.text }
     : null;

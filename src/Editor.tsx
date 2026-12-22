@@ -54,6 +54,7 @@ import {
   moveLayer,
   moveShape,
   type Point,
+  replaceText,
   resizeShape,
   type Shape,
   STROKE_WIDTH,
@@ -89,7 +90,7 @@ type Drag =
  * - crops an image
  * - moves and scales the visible part of the scene
  * - saves, copies and shares the scene as a PNG picture
- * - passes the scene as a PNG picture to the chat
+ * - passes the scene as a PNG picture to the chat and lets the chat change the texts
  */
 export function Editor() {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -493,6 +494,27 @@ export function Editor() {
     setTextDraft(null);
   }
 
+  /**
+   * Replaces the text of a shape at the request of the chat.
+   *
+   * - if there is no such text or the user is changing it — throws an error
+   * - otherwise — updates the shape
+   */
+  function editTextFromChat(id: number, text: string) {
+    const shape = shapes.find((item) => item.id === id);
+    if (shape?.type !== "text") {
+      throw new Error("There is no text label with this id");
+    }
+    const drag = dragRef.current;
+    if (
+      textDraft?.id === id ||
+      (drag && "shape" in drag && drag.shape.id === id)
+    ) {
+      throw new Error("The user is changing this label now");
+    }
+    updateShape(replaceText(shape, text));
+  }
+
   /** Starts to crop an image or cancels the crop in progress. */
   function handleCrop() {
     setCropDraft(
@@ -670,6 +692,7 @@ export function Editor() {
         <ChatPanel
           shapes={shapes}
           getPicture={() => renderPng(shapes, CHAT_PICTURE_SIDE)}
+          actions={{ editText: editTextFromChat }}
         />
       </div>
     </div>

@@ -2,16 +2,26 @@
  * @see https://bun.sh/docs/test/writing-tests
  */
 import { describe, expect, test } from "bun:test";
-import { appendAnswer, createInput, isSignInError, parseOutput } from "@/chat";
+import {
+  appendAnswer,
+  createInput,
+  createMcpInput,
+  isSignInError,
+  parseOutput,
+} from "@/chat";
 
 describe("createInput", () => {
-  test("puts the picture before the text", () => {
-    const input = createInput("What is this?", "data:image/png;base64,AAAA");
+  test("puts the picture and the labels before the text", () => {
+    const input = createInput("What is this?", {
+      picture: "data:image/png;base64,AAAA",
+      labels: [{ id: 3, text: "Helo" }],
+    });
     expect(input.message.content).toEqual([
       {
         type: "image",
         source: { type: "base64", media_type: "image/png", data: "AAAA" },
       },
+      { type: "text", text: '[Text labels: [{"id":3,"text":"Helo"}]]' },
       { type: "text", text: "What is this?" },
     ]);
   });
@@ -56,6 +66,24 @@ describe("parseOutput", () => {
     ]);
   });
 
+  test("separates the texts of an answer", () => {
+    const line = JSON.stringify({
+      type: "stream_event",
+      event: { type: "content_block_start", content_block: { type: "text" } },
+    });
+    expect(parseOutput(line)).toEqual({ type: "text", text: "\n\n" });
+  });
+
+  test("returns a message for the canvas tools", () => {
+    const message = { id: 1, method: "tools/list" };
+    const line = JSON.stringify({
+      type: "control_request",
+      request_id: "a",
+      request: { subtype: "mcp_message", server_name: "canvas", message },
+    });
+    expect(parseOutput(line)).toEqual({ type: "mcp", requestId: "a", message });
+  });
+
   test("returns the end of the answer", () => {
     const success = JSON.stringify({
       type: "result",
@@ -72,6 +100,14 @@ describe("parseOutput", () => {
       type: "end",
       error: "Limit reached",
     });
+  });
+});
+
+test("createMcpInput refers to the request", () => {
+  expect(createMcpInput("a", { id: 1 }).response).toEqual({
+    subtype: "success",
+    request_id: "a",
+    response: { mcp_response: { id: 1 } },
   });
 });
 

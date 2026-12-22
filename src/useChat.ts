@@ -4,11 +4,13 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { type CanvasActions, handleMcpMessage } from "@/canvasTools";
 import {
   appendAnswer,
   type CanvasUpdate,
   type ChatMessage,
   createInput,
+  createMcpInput,
   isSignInError,
   parseOutput,
 } from "@/chat";
@@ -26,9 +28,11 @@ type Access =
  * - finds out at the start whether Claude is installed and whether the user is signed in
  * - starts the conversation with the first message
  * - collects the answer while it is being written
+ * - runs the canvas tools that Claude calls
  * - stops the conversation when a new one is requested
  */
-export function useChat() {
+export function useChat(actions: CanvasActions) {
+  const actionsRef = useRef(actions);
   const channelRef = useRef<Channel<ChatEvent> | null>(null);
   const signInRef = useRef(0);
   const [access, setAccess] = useState<Access>("unknown");
@@ -36,6 +40,10 @@ export function useChat() {
   const [isAnswering, setIsAnswering] = useState(false);
   const [isStopped, setIsStopped] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    actionsRef.current = actions;
+  });
 
   /** Updates the access after a check of the account. */
   async function checkAccount() {
@@ -78,6 +86,7 @@ export function useChat() {
    * Handles an event of the conversation.
    *
    * - part of the answer — adds it to the messages
+   * - message for the canvas tools — handles it and sends the response
    * - end of the answer — allows the next message and shows the error if there is one
    * - end of the process — stops the conversation
    */
@@ -90,6 +99,11 @@ export function useChat() {
     const output = parseOutput(data);
     if (output?.type === "text") {
       setMessages((current) => appendAnswer(current, output.text));
+    } else if (output?.type === "mcp") {
+      const response = handleMcpMessage(output.message, actionsRef.current);
+      invoke("send_chat_message", {
+        message: createMcpInput(output.requestId, response),
+      }).catch(fail);
     } else if (output?.error) {
       fail(output.error);
     } else if (output) {

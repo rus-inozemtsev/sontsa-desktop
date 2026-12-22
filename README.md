@@ -106,11 +106,12 @@ New shapes and texts have the same size on the screen at any zoom. A saved, copi
 If [Claude Code](https://code.claude.com/docs/en/setup) is installed, a chat with Claude appears to the right of the canvas. The app looks for the `claude` command when it starts. If only the Claude desktop app is installed, a line at the bottom of the canvas links to the installation page of Claude Code; it can be closed permanently. Without both, there is no chat.
 
 - Claude sees the canvas: a picture of it is sent together with your message if the canvas is not empty and has changed since the last sent picture. The chat does not show this picture
+- Claude can change the texts that you added to the canvas, for example to correct typos. The position, the color and the size of a text stay the same. To undo a change, ask Claude to put the previous text back. Text inside a screenshot is a part of the picture and cannot be changed
 - `Enter` sends the message, `Shift+Enter` starts a new line
 - The button at the top of the panel starts a new chat. Chats are not saved
 - If you are not signed in, **Sign in** opens the sign-in page of Claude Code in the browser. Sontsa does not read or store the account data
 
-The app runs the installed `claude` command without tools, so the chat cannot read files or run commands. It also ignores your `CLAUDE.md` files, hooks, plugins and MCP servers.
+The app runs the installed `claude` command with a single tool that changes a text on the canvas, so the chat cannot read files or run commands. The tool works inside the connection between the app and the command and does not open a network port. It also ignores your `CLAUDE.md` files, hooks, plugins and MCP servers.
 
 ## Save
 

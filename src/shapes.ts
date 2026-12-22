@@ -96,6 +96,13 @@ export function getFontSize(shape: Shape & { type: "text" }) {
   return lineHeight / LINE_HEIGHT;
 }
 
+/** Returns the ids and the texts of all text shapes. */
+export function getLabels(shapes: Shape[]) {
+  return shapes.flatMap((shape) =>
+    shape.type === "text" ? [{ id: shape.id, text: shape.text }] : [],
+  );
+}
+
 /** Tells whether both sides of a shape on the screen are smaller than the smallest side. */
 export function isTooSmall(shape: Shape, zoom: number) {
   const { width, height } = getBox(shape);
@@ -240,6 +247,16 @@ export function measureText(text: string, fontSize: number): Size {
     width: Math.max(...lines.map((line) => context.measureText(line).width)),
     height: lines.length * fontSize * LINE_HEIGHT,
   };
+}
+
+/** Replaces the text of a shape and keeps its top left corner, font size and color. */
+export function replaceText(
+  shape: Shape & { type: "text" },
+  text: string,
+): Shape {
+  const { x, y } = getBox(shape);
+  const size = measureText(text, getFontSize(shape));
+  return { ...shape, text, ...getCorners({ x, y, ...size }) };
 }
 
 /**
