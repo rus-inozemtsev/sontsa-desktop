@@ -69,10 +69,39 @@ If the build fails, no commit or tag is created. Run `git restore package.json` 
 
 The app checks the latest GitHub release at the start and at a regular interval. It downloads a new version in the background and then shows a message with the **Restart** button, which installs the new version and restarts the app. The check is off in development mode.
 
+## Images and Texts
+
+- Paste an image or drop image files on the window to add them as new layers on top
+- Double-click a text with the selection tool to edit it
+- Press the crop button to crop the selected image, or the top one if no image is selected: draw a frame, drag it from the inside to move it or drag its corners to resize it, then press `Enter` to apply or `Esc` to cancel
+- Press the crop button again and then **Reset** to restore the whole image
+
+## Zoom and Move
+
+New shapes and texts have the same size on the screen at any zoom. A saved, copied or shared picture keeps the full resolution of its images.
+
+| macOS                      | Windows                           | Action                     |
+| -------------------------- | --------------------------------- | -------------------------- |
+| Pinch or `Cmd` + scroll    | Pinch or `Ctrl` + wheel           | Zooms at the mouse pointer |
+| Scroll or `Space` + drag   | Wheel or `Space` + drag           | Moves the canvas           |
+| `Cmd+0`                    | `Ctrl+0`                          | Shows the whole picture    |
+| `Cmd+1` or the zoom button | `Ctrl+Shift+1` or the zoom button | Shows the actual size      |
+
 ## Copy and Share
 
 - **Copy** copies the picture to the clipboard
 - **Share** uploads the picture to the API and copies the link to its page on the site, `https://sontsa.plotno.by/view/<id>`
+- If Telegram, WhatsApp or Claude is installed, hover over **Share** or focus it and press the down arrow key to open a menu with these apps. The apps are found when Sontsa starts
+  - **Telegram** and **WhatsApp** open with the link in a new message
+  - **Claude** receives the picture through the clipboard: a dialog explains how to paste it into a chat and opens the app. The picture is not uploaded
+
+## Save
+
+The save button suggests a file name with the local date and time: `sontsa-screenshot-<date>-<time>.png`.
+
+## Menu Bar
+
+The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an area, a window or the screen and shows the shortcut of each action (macOS only).
 
 ## Keyboard Shortcuts
 
@@ -91,7 +120,9 @@ Shortcuts inside the app window. Tools and colors are numbered from left to righ
 | ----------------- | --------------- | ------------------------------- |
 | `Ctrl+<number>`   | `Ctrl+<number>` | Activates a tool                |
 | `Option+<number>` | `Alt+<number>`  | Activates a color               |
+| `Ctrl+8`          | `Ctrl+8`        | Crops an image                  |
 | `Ctrl+S`          | `Ctrl+S`        | Saves the picture as a PNG file |
+| Double `Esc`      | Double `Esc`    | Activates the selection tool    |
 
 ## License
 

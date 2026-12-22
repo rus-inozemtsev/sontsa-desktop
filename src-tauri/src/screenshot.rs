@@ -11,6 +11,39 @@ use core_graphics::{
     event::CGEvent,
     event_source::{CGEventSource, CGEventSourceStateID},
 };
+use tauri_plugin_global_shortcut::Code;
+
+/// Function that takes a screenshot and returns it as a data URL.
+pub type Capture = fn() -> Result<Option<String>, Box<dyn Error>>;
+
+/// Way to take a screenshot.
+pub struct Mode {
+    /// Name in the tray menu.
+    pub label: &'static str,
+    /// Key of the global shortcut.
+    pub key: Code,
+    /// Function that takes the screenshot.
+    pub capture: Capture,
+}
+
+/// All ways to take a screenshot, in the order of the tray menu.
+pub static MODES: [Mode; 3] = [
+    Mode {
+        label: "Capture an area",
+        key: Code::Digit8,
+        capture: capture_selected_area,
+    },
+    Mode {
+        label: "Capture a window",
+        key: Code::Digit9,
+        capture: capture_selected_window,
+    },
+    Mode {
+        label: "Capture the screen",
+        key: Code::Digit0,
+        capture: capture_active_display,
+    },
+];
 
 /// Runs the system capture tool and reads its result.
 ///
@@ -47,7 +80,7 @@ fn capture(args: &[&str]) -> Result<Option<String>, Box<dyn Error>> {
 /// - finds the display under the mouse pointer
 /// - captures the area of this display
 /// - returns an error if there is no image
-pub fn capture_active_display() -> Result<Option<String>, Box<dyn Error>> {
+fn capture_active_display() -> Result<Option<String>, Box<dyn Error>> {
     let source = CGEventSource::new(CGEventSourceStateID::CombinedSessionState)
         .map_err(|_| "cannot create an event source")?;
     let pointer = CGEvent::new(source)
@@ -71,7 +104,7 @@ pub fn capture_active_display() -> Result<Option<String>, Box<dyn Error>> {
 /// - starts the system window selection
 /// - captures the clicked window without its shadow
 /// - returns nothing if the user cancels the selection
-pub fn capture_selected_window() -> Result<Option<String>, Box<dyn Error>> {
+fn capture_selected_window() -> Result<Option<String>, Box<dyn Error>> {
     capture(&["-x", "-o", "-w"])
 }
 
@@ -80,6 +113,6 @@ pub fn capture_selected_window() -> Result<Option<String>, Box<dyn Error>> {
 /// - starts the system area selection
 /// - captures the selected area
 /// - returns nothing if the user cancels the selection
-pub fn capture_selected_area() -> Result<Option<String>, Box<dyn Error>> {
+fn capture_selected_area() -> Result<Option<String>, Box<dyn Error>> {
     capture(&["-x", "-s"])
 }

@@ -6,6 +6,8 @@ export type Point = { x: number; y: number };
 
 export type Size = { width: number; height: number };
 
+export type Box = Point & Size;
+
 type ShapeBase = { id: number; start: Point; end: Point; color: string };
 
 /** Types of shapes that are defined by the start and the end of a drag. */
@@ -13,11 +15,14 @@ export type DrawnType = "arrow" | "line" | "rectangle" | "ellipse";
 
 export type Shape = ShapeBase &
   (
-    | { type: DrawnType }
-    | { type: "pen"; points: Point[] }
+    | { type: DrawnType; strokeWidth: number }
+    | { type: "pen"; strokeWidth: number; points: Point[] }
     | { type: "text"; text: string }
-    | { type: "image"; url: string }
+    | { type: "image"; url: string; source: Size; crop: Box }
   );
+
+/** Image with the size of its source and the visible part of it, in pixels. */
+export type ImageShape = Extract<Shape, { type: "image" }>;
 
 export type Tool = "select" | "text" | "pen" | DrawnType;
 
@@ -26,23 +31,20 @@ type Edge = "start" | "end";
 /** Point of a shape that resizes it: the shape points that provide each coordinate. */
 export type Handle = { x: Edge; y: Edge };
 
-/** Font size of a new text. */
+/** Font size of a new text on the screen. */
 export const FONT_SIZE = 24;
 
 /** Line height of a text relative to its font size. */
 export const LINE_HEIGHT = 1.25;
 
-/** Width of shape outlines. */
+/** Width of the outline of a new shape on the screen. */
 export const STROKE_WIDTH = 4;
 
-/** Smallest side of a shape. */
+/** Smallest side of a new shape on the screen. */
 const MIN_SIZE = 4;
 
-/** Space between a new image and the edges of the scene. */
-const IMAGE_MARGIN = 16;
-
-/** Length of the lines that form an arrowhead. */
-export const ARROWHEAD_LENGTH = 18;
+/** Length of the lines that form an arrowhead relative to the outline width. */
+const ARROWHEAD_RATIO = 4.5;
 
 /** Angle between an arrow and each line of its arrowhead, in radians. */
 const ARROWHEAD_ANGLE = Math.PI / 6;
@@ -74,7 +76,7 @@ export function getHandlePoint(shape: Shape, handle: Handle): Point {
 }
 
 /** Returns the bounding box of a shape. */
-export function getBox({ start, end }: Shape) {
+export function getBox({ start, end }: Shape): Box {
   return {
     x: Math.min(start.x, end.x),
     y: Math.min(start.y, end.y),
@@ -83,10 +85,56 @@ export function getBox({ start, end }: Shape) {
   };
 }
 
-/** Tells whether both sides of a shape are smaller than the smallest side. */
-export function isTooSmall(shape: Shape) {
+/** Returns the font size of a text. */
+export function getFontSize(shape: Shape & { type: "text" }) {
+  const lineHeight = getBox(shape).height / shape.text.split("\n").length;
+  return lineHeight / LINE_HEIGHT;
+}
+
+/** Tells whether both sides of a shape on the screen are smaller than the smallest side. */
+export function isTooSmall(shape: Shape, zoom: number) {
   const { width, height } = getBox(shape);
-  return width < MIN_SIZE && height < MIN_SIZE;
+  return width * zoom < MIN_SIZE && height * zoom < MIN_SIZE;
+}
+
+/** Returns the space that a shape takes outside its bounding box. */
+function getOverflow(shape: Shape) {
+  switch (shape.type) {
+    case "image":
+    case "text":
+      return 0;
+    case "arrow":
+      return ARROWHEAD_RATIO * shape.strokeWidth;
+    default:
+      return shape.strokeWidth / 2;
+  }
+}
+
+/**
+ * Returns the smallest box that contains all shapes.
+ *
+ * - extends the bounding box of each shape by its overflow
+ * - joins the extended boxes
+ */
+export function getBounds(shapes: Shape[]): Box {
+  const boxes = shapes.map((shape) => {
+    const { x, y, width, height } = getBox(shape);
+    const overflow = getOverflow(shape);
+    return {
+      left: x - overflow,
+      top: y - overflow,
+      right: x + width + overflow,
+      bottom: y + height + overflow,
+    };
+  });
+  const x = Math.min(...boxes.map(({ left }) => left));
+  const y = Math.min(...boxes.map(({ top }) => top));
+  return {
+    x,
+    y,
+    width: Math.max(...boxes.map(({ right }) => right)) - x,
+    height: Math.max(...boxes.map(({ bottom }) => bottom)) - y,
+  };
 }
 
 /** Moves a shape by an offset. */
@@ -159,39 +207,18 @@ export function resizeShape(
 }
 
 /**
- * Returns the points of a new image in the scene.
- *
- * - scales the image down to fit the scene
- * - places it in the center
- */
-export function placeImage(image: Size, scene: Size) {
-  const scale = Math.min(
-    1,
-    (scene.width - 2 * IMAGE_MARGIN) / image.width,
-    (scene.height - 2 * IMAGE_MARGIN) / image.height,
-  );
-  const width = image.width * scale;
-  const height = image.height * scale;
-  const start = {
-    x: (scene.width - width) / 2,
-    y: (scene.height - height) / 2,
-  };
-  return { start, end: { x: start.x + width, y: start.y + height } };
-}
-
-/**
- * Measures a text at the font size of a new text.
+ * Measures a text at a font size.
  *
  * - measures each line with the font of the page
  * - returns the width of the longest line and the total height
  */
-export function measureText(text: string): Size {
+export function measureText(text: string, fontSize: number): Size {
   const context = document.createElement("canvas").getContext("2d")!;
-  context.font = `${FONT_SIZE}px ${getComputedStyle(document.body).fontFamily}`;
+  context.font = `${fontSize}px ${getComputedStyle(document.body).fontFamily}`;
   const lines = text.split("\n");
   return {
     width: Math.max(...lines.map((line) => context.measureText(line).width)),
-    height: lines.length * FONT_SIZE * LINE_HEIGHT,
+    height: lines.length * fontSize * LINE_HEIGHT,
   };
 }
 
@@ -248,11 +275,12 @@ export function getStrokePath({ start, end }: Shape, fractions: Point[]) {
  * - draws a line from the start to the end
  * - draws two arrowhead lines from the end
  */
-export function getArrowPath({ start, end }: Shape) {
+export function getArrowPath({ start, end }: Shape, strokeWidth: number) {
+  const length = ARROWHEAD_RATIO * strokeWidth;
   const angle = Math.atan2(end.y - start.y, end.x - start.x);
   const [left, right] = [-ARROWHEAD_ANGLE, ARROWHEAD_ANGLE].map((offset) => {
-    const x = end.x - ARROWHEAD_LENGTH * Math.cos(angle + offset);
-    const y = end.y - ARROWHEAD_LENGTH * Math.sin(angle + offset);
+    const x = end.x - length * Math.cos(angle + offset);
+    const y = end.y - length * Math.sin(angle + offset);
     return `${x} ${y}`;
   });
   return `M ${start.x} ${start.y} L ${end.x} ${end.y} M ${left} L ${end.x} ${end.y} L ${right}`;

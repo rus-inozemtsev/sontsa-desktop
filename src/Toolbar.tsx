@@ -9,18 +9,21 @@ import { flushSync } from "react-dom";
 import {
   Circle,
   Copy,
+  Crop,
   Minus,
   MousePointer2,
   MoveUpRight,
   Pencil,
   Save,
-  Share2,
   Square,
   Type,
 } from "lucide-react";
 import { ActionButton } from "@/ActionButton";
 import { COLORS } from "@/colors";
 import { Button } from "@/components/ui/button";
+import { IS_MAC } from "@/platform";
+import type { ShareApp } from "@/share";
+import { ShareButton } from "@/ShareButton";
 import { WithCaption } from "@/WithCaption";
 import type { Tool } from "@/shapes";
 
@@ -34,24 +37,27 @@ const TOOLS = [
   { tool: "ellipse", label: "Ellipse", Icon: Circle },
 ] as const;
 
-/** Tells whether the app runs on macOS. */
-const IS_MAC = navigator.userAgent.includes("Mac");
-
 /** Label of the modifier key that activates tools and saves the picture. */
 const TOOL_MODIFIER = IS_MAC ? "⌃" : "Ctrl+";
 
 /** Label of the modifier key that activates colors. */
 const COLOR_MODIFIER = IS_MAC ? "⌥" : "Alt+";
 
+/** Longest time between two presses of a double press, in milliseconds. */
+const DOUBLE_PRESS_INTERVAL = 500;
+
 type ToolbarProps = {
   tool: Tool;
   color: string;
   canExport: boolean;
+  canCrop: boolean;
+  isCropping: boolean;
   onToolChange: (tool: Tool) => void;
   onColorChange: (color: string) => void;
+  onCrop: () => void;
   onSave: () => void;
   onCopy: () => Promise<void>;
-  onShare: () => Promise<void>;
+  onShare: (app?: ShareApp) => Promise<void>;
 };
 
 /**
@@ -59,31 +65,48 @@ type ToolbarProps = {
  *
  * - shows buttons that save, copy and share the picture
  * - shows a button for each tool and highlights the active one
+ * - shows a button that crops an image
  * - shows a button for each color and highlights the active one
- * - activates tools and colors and saves the picture with keyboard shortcuts
+ * - activates tools and colors, crops an image and saves the picture with keyboard shortcuts
  */
 export function Toolbar({
   tool: activeTool,
   color,
   canExport,
+  canCrop,
+  isCropping,
   onToolChange,
   onColorChange,
+  onCrop,
   onSave,
   onCopy,
   onShare,
 }: ToolbarProps) {
   const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const cropButtonRef = useRef<HTMLButtonElement>(null);
+  const lastEscapeRef = useRef(-Infinity);
 
   useEffect(() => {
     /**
      * Performs the action that matches the pressed shortcut.
      *
+     * - double Escape — activates the selection tool
      * - Control+S — finishes the text input and presses the save button
      * - reads the position from the digit key
-     * - Control — finishes the text input and activates the tool
+     * - Control — finishes the text input and activates the tool or presses the crop button
      * - Alt — activates the color
      */
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        if (event.repeat) {
+          return;
+        }
+        if (event.timeStamp - lastEscapeRef.current < DOUBLE_PRESS_INTERVAL) {
+          onToolChange("select");
+        }
+        lastEscapeRef.current = event.timeStamp;
+        return;
+      }
       if (
         event.code === "KeyS" &&
         event.ctrlKey &&
@@ -109,6 +132,11 @@ export function Toolbar({
         event.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur();
         onToolChange(TOOLS[index].tool);
+      }
+      if (event.ctrlKey && !event.altKey && index === TOOLS.length) {
+        event.preventDefault();
+        flushSync(() => (document.activeElement as HTMLElement | null)?.blur());
+        cropButtonRef.current?.click();
       }
       if (event.altKey && !event.ctrlKey && COLORS[index]) {
         event.preventDefault();
@@ -141,20 +169,12 @@ export function Toolbar({
         </WithCaption>
         <ActionButton
           caption="Copy"
-          doneCaption="Copied"
           label="Copy the picture"
           Icon={Copy}
           disabled={!canExport}
-          action={onCopy}
+          action={{ doneCaption: "Copied", run: onCopy }}
         />
-        <ActionButton
-          caption="Share"
-          doneCaption="Link copied"
-          label="Upload the picture and copy the link"
-          Icon={Share2}
-          disabled={!canExport}
-          action={onShare}
-        />
+        <ShareButton disabled={!canExport} onShare={onShare} />
       </div>
       {TOOLS.map(({ tool, label, Icon }, index) => (
         <WithCaption key={tool} caption={`${TOOL_MODIFIER}${index + 1}`}>
@@ -170,6 +190,20 @@ export function Toolbar({
           </Button>
         </WithCaption>
       ))}
+      <WithCaption caption={`${TOOL_MODIFIER}${TOOLS.length + 1}`}>
+        <Button
+          ref={cropButtonRef}
+          variant={isCropping ? "default" : "ghost"}
+          size="icon"
+          title="Crop the image"
+          aria-label="Crop the image"
+          aria-pressed={isCropping}
+          disabled={!canCrop}
+          onClick={onCrop}
+        >
+          <Crop />
+        </Button>
+      </WithCaption>
       <div role="group" aria-label="Color" className="ml-3 flex gap-1">
         {COLORS.map(({ value, label }, index) => (
           <WithCaption key={value} caption={`${COLOR_MODIFIER}${index + 1}`}>

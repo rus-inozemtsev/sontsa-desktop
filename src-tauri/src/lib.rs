@@ -6,8 +6,11 @@
 
 mod clipboard;
 mod export;
+mod scheme;
 #[cfg(target_os = "macos")]
 mod screenshot;
+#[cfg(target_os = "macos")]
+mod tray;
 
 #[cfg(desktop)]
 use tauri::{AppHandle, Manager, PhysicalSize};
@@ -66,13 +69,10 @@ fn focus_main_window(app: &AppHandle) {
 /// Sends a new screenshot to the editor.
 ///
 /// - runs the capture function on a background thread
-/// - emits the screenshot event if there is an image
+/// - if there is an image — emits the screenshot event and brings the main window to the front
 /// - logs an error if a step fails
 #[cfg(target_os = "macos")]
-fn send_screenshot(
-    app: &AppHandle,
-    capture: fn() -> Result<Option<String>, Box<dyn std::error::Error>>,
-) {
+fn send_screenshot(app: &AppHandle, capture: screenshot::Capture) {
     use tauri::Emitter;
 
     let app = app.clone();
@@ -80,6 +80,7 @@ fn send_screenshot(
         let result = capture().and_then(|image| {
             if let Some(image) = image {
                 app.emit(SCREENSHOT_EVENT, image)?;
+                focus_main_window(&app);
             }
             Ok(())
         });
@@ -89,13 +90,23 @@ fn send_screenshot(
     });
 }
 
+/// Builds a global shortcut from the base modifiers and a key.
+#[cfg(desktop)]
+fn get_shortcut(key: Code) -> Shortcut {
+    Shortcut::new(Some(BASE_MODIFIERS), key)
+}
+
 /// Registers a global shortcut made of the base modifiers and a key.
 ///
 /// - binds the key press event to the action
 /// - logs a warning if the shortcut cannot be registered
 #[cfg(desktop)]
-fn register_shortcut(app: &AppHandle, key: Code, action: fn(&AppHandle)) {
-    let shortcut = Shortcut::new(Some(BASE_MODIFIERS), key);
+fn register_shortcut(
+    app: &AppHandle,
+    key: Code,
+    action: impl Fn(&AppHandle) + Send + Sync + 'static,
+) {
+    let shortcut = get_shortcut(key);
     let registration = app
         .global_shortcut()
         .on_shortcut(shortcut, move |app, _shortcut, event| {
@@ -123,7 +134,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             clipboard::copy_png,
             export::save_png,
-            restart
+            restart,
+            scheme::is_scheme_supported,
+            scheme::open_app
         ])
         .setup(|_app| {
             #[cfg(desktop)]
@@ -135,15 +148,10 @@ pub fn run() {
                 register_shortcut(app, Code::Space, focus_main_window);
                 #[cfg(target_os = "macos")]
                 {
-                    register_shortcut(app, Code::Digit0, |app| {
-                        send_screenshot(app, screenshot::capture_active_display)
-                    });
-                    register_shortcut(app, Code::Digit9, |app| {
-                        send_screenshot(app, screenshot::capture_selected_window)
-                    });
-                    register_shortcut(app, Code::Digit8, |app| {
-                        send_screenshot(app, screenshot::capture_selected_area)
-                    });
+                    for mode in &screenshot::MODES {
+                        register_shortcut(app, mode.key, |app| send_screenshot(app, mode.capture));
+                    }
+                    tray::create(app)?;
                 }
             }
             Ok(())

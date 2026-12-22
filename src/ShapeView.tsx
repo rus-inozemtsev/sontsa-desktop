@@ -5,14 +5,13 @@
 import {
   getArrowPath,
   getBox,
+  getFontSize,
   getStrokePath,
-  LINE_HEIGHT,
   type Shape,
-  STROKE_WIDTH,
 } from "@/shapes";
 
-/** Width of the invisible outline that receives pointer events of lines, arrows and freehand strokes. */
-const HIT_WIDTH = 20;
+/** Width of the invisible outline that receives pointer events of lines, arrows and freehand strokes, relative to the visible one. */
+const HIT_RATIO = 5;
 
 /**
  * Renders a shape as SVG elements.
@@ -25,16 +24,34 @@ export function ShapeView({ shape }: { shape: Shape }) {
   const outline = {
     fill: "none",
     stroke: shape.color,
-    strokeWidth: STROKE_WIDTH,
     strokeLinecap: "round",
     strokeLinejoin: "round",
   } as const;
 
   switch (shape.type) {
     case "image":
-      return <image href={shape.url} preserveAspectRatio="none" {...box} />;
+      return (
+        <svg
+          {...box}
+          viewBox={`${shape.crop.x} ${shape.crop.y} ${shape.crop.width} ${shape.crop.height}`}
+          preserveAspectRatio="none"
+        >
+          <image
+            href={shape.url}
+            preserveAspectRatio="none"
+            {...shape.source}
+          />
+        </svg>
+      );
     case "rectangle":
-      return <rect {...box} {...outline} pointerEvents="all" />;
+      return (
+        <rect
+          {...box}
+          {...outline}
+          strokeWidth={shape.strokeWidth}
+          pointerEvents="all"
+        />
+      );
     case "ellipse":
       return (
         <ellipse
@@ -43,6 +60,7 @@ export function ShapeView({ shape }: { shape: Shape }) {
           rx={box.width / 2}
           ry={box.height / 2}
           {...outline}
+          strokeWidth={shape.strokeWidth}
           pointerEvents="all"
         />
       );
@@ -60,11 +78,16 @@ export function ShapeView({ shape }: { shape: Shape }) {
             d={line}
             fill="none"
             stroke="transparent"
-            strokeWidth={HIT_WIDTH}
+            strokeWidth={HIT_RATIO * shape.strokeWidth}
           />
           <path
-            d={shape.type === "arrow" ? getArrowPath(shape) : line}
+            d={
+              shape.type === "arrow"
+                ? getArrowPath(shape, shape.strokeWidth)
+                : line
+            }
             {...outline}
+            strokeWidth={shape.strokeWidth}
           />
         </>
       );
@@ -77,7 +100,7 @@ export function ShapeView({ shape }: { shape: Shape }) {
           <rect {...box} fill="none" pointerEvents="all" />
           <text
             fill={shape.color}
-            fontSize={lineHeight / LINE_HEIGHT}
+            fontSize={getFontSize(shape)}
             className="whitespace-pre"
           >
             {lines.map((line, index) => (

@@ -1,16 +1,18 @@
 //! @see https://v2.tauri.app/develop/calling-rust/
+//! @see https://docs.rs/chrono/latest/chrono/format/strftime/index.html
 //! @see https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/struct.FileDialogBuilder.html
 
 use std::error::Error;
 
+use chrono::Local;
 use tauri::{
     WebviewWindow,
     ipc::{InvokeBody, Request},
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
-/// File name that the save dialog suggests.
-const DEFAULT_FILE_NAME: &str = "sontsa-plotno-by.png";
+/// Format of the file name that the save dialog suggests.
+const FILE_NAME_FORMAT: &str = "sontsa-screenshot-%Y-%m-%d-%H-%M-%S.png";
 
 /// Writes a picture to the file that the user selects.
 ///
@@ -26,7 +28,7 @@ fn save(window: &WebviewWindow, body: &InvokeBody) -> Result<(), Box<dyn Error>>
         .file()
         .set_parent(window)
         .add_filter("PNG", &["png"])
-        .set_file_name(DEFAULT_FILE_NAME)
+        .set_file_name(Local::now().format(FILE_NAME_FORMAT).to_string())
         .blocking_save_file();
     if let Some(file) = file {
         std::fs::write(file.into_path()?, picture)?;
