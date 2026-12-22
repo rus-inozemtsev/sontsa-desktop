@@ -26,6 +26,25 @@ bun lint && bun fmt --check && bun check
 
 The rules and the ignored files are set in `bunfig.toml`.
 
+## Release
+
+Run the command on a Mac, on the `main` branch, with all changes committed:
+
+```bash
+bun run release patch
+```
+
+Use `minor`, `major` or an exact version instead of `patch` when needed. The command:
+
+- increases the version in `package.json`, which is the version of the app
+- builds the app for macOS
+- commits the new version and creates a `v<version>` tag
+- pushes the commit and the tag to GitHub
+
+The `.dmg` and `.app` files are in `src-tauri/target/release/bundle/`.
+
+If the build fails, no commit or tag is created. Run `git restore package.json` before the next attempt.
+
 ## Keyboard Shortcuts
 
 `Ctrl+Option+Cmd` is the base for all global shortcuts in this app. Every new shortcut is this base plus one key.

@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "bun check && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "version": "tauri build",
+    "postversion": "git push --follow-tags",
+    "release": "bun pm version"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
