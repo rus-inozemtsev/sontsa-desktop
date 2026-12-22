@@ -28,6 +28,13 @@ The rules and the ignored files are set in `bunfig.toml`.
 
 ## Release
 
+The release needs the [GitHub CLI](https://cli.github.com/). Set it up once with an account that can write to the repository:
+
+```bash
+brew install gh
+gh auth login
+```
+
 Run the command on a Mac, on the `main` branch, with all changes committed:
 
 ```bash
@@ -36,10 +43,12 @@ bun run release patch
 
 Use `minor`, `major` or an exact version instead of `patch` when needed. The command:
 
+- checks that the GitHub CLI is signed in
 - increases the version in `package.json`, which is the version of the app
 - builds the app for macOS
 - commits the new version and creates a `v<version>` tag
 - pushes the commit and the tag to GitHub
+- publishes a GitHub release with the `.dmg` file
 
 The `.dmg` and `.app` files are in `src-tauri/target/release/bundle/`.
 

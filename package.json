@@ -8,8 +8,9 @@
     "build": "bun check && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
+    "preversion": "gh auth status",
     "version": "tauri build",
-    "postversion": "git push --follow-tags",
+    "postversion": "git push --follow-tags && gh release create v$npm_package_version src-tauri/target/release/bundle/dmg/Sontsa_${npm_package_version}_*.dmg --repo rus-inozemtsev/sontsa-desktop --verify-tag --generate-notes",
     "release": "bun pm version"
   },
   "dependencies": {
