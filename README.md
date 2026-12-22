@@ -92,3 +92,7 @@ Shortcuts inside the app window. Tools and colors are numbered from left to righ
 | `Ctrl+<number>`   | `Ctrl+<number>` | Activates a tool                |
 | `Option+<number>` | `Alt+<number>`  | Activates a color               |
 | `Ctrl+S`          | `Ctrl+S`        | Saves the picture as a PNG file |
+
+## License
+
+The code is available under the [Apache License 2.0](LICENSE). You may read, change and distribute it if you keep the license and the [NOTICE](NOTICE) file with the link to the original source.
