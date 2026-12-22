@@ -106,7 +106,7 @@ New shapes and texts have the same size on the screen at any zoom. A saved, copi
 If [Claude Code](https://code.claude.com/docs/en/setup) is installed, a chat with Claude appears to the right of the canvas. The app looks for the `claude` command when it starts. If only the Claude desktop app is installed, a line at the bottom of the canvas links to the installation page of Claude Code; it can be closed permanently. Without both, there is no chat.
 
 - Claude sees the canvas: a picture of it is sent together with your message if the canvas is not empty and has changed since the last sent picture. The chat does not show this picture
-- Claude can change the texts that you added to the canvas, for example to correct typos. The position, the color and the size of a text stay the same. Claude can also move the objects of the canvas, for example place the arrows closer to the buttons on a screenshot. The color and the outline width stay the same. To undo the last changes, ask Claude to put everything back as it was. Text inside a screenshot is a part of the picture and cannot be changed
+- Claude can change the texts that you added to the canvas, for example to correct typos. The position, the color and the size of a text stay the same. Claude can also move the objects of the canvas, for example place the arrows closer to the buttons on a screenshot. The color and the outline width stay the same. To undo the last changes, use the undo shortcut or ask Claude to put everything back as it was. Text inside a screenshot is a part of the picture and cannot be changed
 - `Enter` sends the message, `Shift+Enter` starts a new line
 - The button at the top of the panel starts a new chat. Chats are not saved
 - If you are not signed in, **Sign in** opens the sign-in page of Claude Code in the browser. Sontsa does not read or store the account data
@@ -134,17 +134,21 @@ The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an
 
 Shortcuts inside the app window. Tools and colors are numbered from left to right in the toolbar.
 
-| macOS             | Windows         | Action                                  |
-| ----------------- | --------------- | --------------------------------------- |
-| `Ctrl+<number>`   | `Ctrl+<number>` | Activates a tool                        |
-| `Option+<number>` | `Alt+<number>`  | Activates a color                       |
-| `Ctrl+8`          | `Ctrl+8`        | Crops an image                          |
-| `Ctrl+S`          | `Ctrl+S`        | Saves the picture as a PNG file         |
-| Double `Esc`      | Double `Esc`    | Activates the selection tool            |
-| `Cmd+]`           | `Ctrl+]`        | Moves the selected shape one layer up   |
-| `Cmd+[`           | `Ctrl+[`        | Moves the selected shape one layer down |
-| `Option+Cmd+]`    | `Ctrl+Alt+]`    | Moves the selected shape to the top     |
-| `Option+Cmd+[`    | `Ctrl+Alt+[`    | Moves the selected shape to the bottom  |
+| macOS             | Windows                    | Action                                  |
+| ----------------- | -------------------------- | --------------------------------------- |
+| `Ctrl+<number>`   | `Ctrl+<number>`            | Activates a tool                        |
+| `Option+<number>` | `Alt+<number>`             | Activates a color                       |
+| `Ctrl+8`          | `Ctrl+8`                   | Crops an image                          |
+| `Ctrl+S`          | `Ctrl+S`                   | Saves the picture as a PNG file         |
+| Double `Esc`      | Double `Esc`               | Activates the selection tool            |
+| `Cmd+Z`           | `Ctrl+Z`                   | Undoes the last change of the canvas    |
+| `Shift+Cmd+Z`     | `Ctrl+Shift+Z` or `Ctrl+Y` | Redoes the undone change                |
+| `Cmd+]`           | `Ctrl+]`                   | Moves the selected shape one layer up   |
+| `Cmd+[`           | `Ctrl+[`                   | Moves the selected shape one layer down |
+| `Option+Cmd+]`    | `Ctrl+Alt+]`               | Moves the selected shape to the top     |
+| `Option+Cmd+[`    | `Ctrl+Alt+[`               | Moves the selected shape to the bottom  |
+
+Undo covers all changes of the canvas, also the changes that the chat made: all changes of one answer are undone together. While you type, the same shortcut undoes the text input. It works for the canvas again when the input of the chat is empty. The app does not keep the history after it is closed.
 
 ## License
 

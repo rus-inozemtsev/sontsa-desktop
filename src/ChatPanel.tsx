@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
 import type { Shape } from "@/shapes";
 import { useChat } from "@/useChat";
+import { getHistoryAction } from "@/useHistory";
 
 type ChatPanelProps = {
   shapes: Shape[];
@@ -28,7 +29,7 @@ type ChatPanelProps = {
  * - if the user is not signed in — shows a button that starts the sign-in
  * - sends the canvas with a message if it has changed since the last sent picture
  * - sends the message with Enter and shows the answer while it is being written
- * - keeps the keyboard events away from the shortcuts of the editor
+ * - keeps the keyboard events away from the shortcuts of the editor, except for undo and redo
  */
 export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
   const chat = useChat(actions);
@@ -110,7 +111,11 @@ export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
     <aside
       aria-label="Chat"
       className="flex w-80 shrink-0 flex-col border-l text-sm"
-      onKeyDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (!getHistoryAction(event)) {
+          event.stopPropagation();
+        }
+      }}
     >
       <header className="flex items-center justify-between border-b py-1 pr-1 pl-4">
         <h2>Chat</h2>

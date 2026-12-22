@@ -45,6 +45,7 @@ import { type ShareApp, uploadPicture } from "@/share";
 import { TextField, type TextDraft } from "@/TextField";
 import { Toolbar } from "@/Toolbar";
 import { Button } from "@/components/ui/button";
+import { useHistory } from "@/useHistory";
 import { useImageInput } from "@/useImageInput";
 import { useView } from "@/useView";
 import { fitView, isFitting, toScene, type View } from "@/view";
@@ -77,8 +78,9 @@ const LAYER_DIRECTIONS: Record<string, number> = {
   BracketRight: 1,
 };
 
-/** Frame of the last picture for the chat and the shapes before the last changes of the chat. */
+/** Number of the last picture for the chat, its frame and the shapes before the last changes of the chat. */
 type ChatMoves = {
+  turn: number;
   frame: PictureFrame | null;
   previous: Map<number, Shape>;
   isFinished: boolean;
@@ -103,6 +105,7 @@ type Drag =
  * - edits an existing text
  * - crops an image
  * - moves and scales the visible part of the scene
+ * - undoes and redoes the changes of the shapes
  * - saves, copies and shares the scene as a PNG picture
  * - passes the scene to the chat and lets the chat change the texts and move the shapes
  */
@@ -112,11 +115,14 @@ export function Editor() {
   const dragRef = useRef<Drag | null>(null);
   const lastIdRef = useRef(0);
   const chatMovesRef = useRef<ChatMoves>({
+    turn: 0,
     frame: null,
     previous: new Map(),
     isFinished: false,
   });
+  const chatTurnRef = useRef<number | null>(null);
   const [shapes, setShapes] = useState<Shape[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [tool, setTool] = useState<Tool>("select");
   const [color, setColor] = useState(DEFAULT_COLOR);
@@ -215,6 +221,20 @@ export function Editor() {
 
   useImageInput(addImage);
 
+  /** Returns the answer of the chat that made the last change, once. */
+  function takeChatTurn() {
+    const turn = chatTurnRef.current;
+    chatTurnRef.current = null;
+    return turn;
+  }
+
+  useHistory(
+    shapes,
+    isDragging || textDraft !== null || cropDraft !== null,
+    takeChatTurn,
+    setShapes,
+  );
+
   useEffect(() => {
     if (editableId === undefined) {
       return;
@@ -257,6 +277,7 @@ export function Editor() {
     event.stopPropagation();
     svgRef.current!.setPointerCapture(event.pointerId);
     dragRef.current = drag;
+    setIsDragging(true);
   }
 
   /** Starts to move the scene if the Space key is held. */
@@ -417,6 +438,7 @@ export function Editor() {
   function handlePointerUp(event: PointerEvent) {
     const drag = dragRef.current;
     dragRef.current = null;
+    setIsDragging(false);
     if (
       !drag ||
       drag.type === "move" ||
@@ -531,8 +553,13 @@ export function Editor() {
     }
     const frame = getPictureFrame(shapes, CLAUDE_LIMITS);
     const picture = await toDataUrl(await renderPng(shapes, frame));
-    const { previous } = chatMovesRef.current;
-    chatMovesRef.current = { frame, previous, isFinished: true };
+    const { turn, previous } = chatMovesRef.current;
+    chatMovesRef.current = {
+      turn: turn + 1,
+      frame,
+      previous,
+      isFinished: true,
+    };
     const describe = (shape: Shape) => {
       const { start, end } = getPosition(shape);
       return { start: toPicture(frame, start), end: toPicture(frame, end) };
@@ -571,12 +598,18 @@ export function Editor() {
     return shape;
   }
 
+  /** Changes a shape so that all changes of the same answer of the chat are undone together. */
+  function changeShapeFromChat(id: number, change: (shape: Shape) => Shape) {
+    chatTurnRef.current = chatMovesRef.current.turn;
+    changeShape(id, change);
+  }
+
   /** Replaces the text of a shape at the request of the chat. */
   function editTextFromChat(id: number, text: string) {
     if (getShapeForChat(id).type !== "text") {
       throw new Error("This object is not a text");
     }
-    changeShape(id, (shape) =>
+    changeShapeFromChat(id, (shape) =>
       shape.type === "text" ? replaceText(shape, text) : shape,
     );
   }
@@ -612,7 +645,7 @@ export function Editor() {
     if (!moves.previous.has(id)) {
       moves.previous.set(id, shape);
     }
-    changeShape(id, place);
+    changeShapeFromChat(id, place);
   }
 
   /** Starts to crop an image or cancels the crop in progress. */
