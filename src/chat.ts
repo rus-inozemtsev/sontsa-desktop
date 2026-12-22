@@ -9,7 +9,6 @@
 export type ChatMessage = {
   role: "user" | "assistant";
   text: string;
-  pictureUrl?: string;
 };
 
 /** Meaning of an output line: a part of the answer or the end of the answer. */
@@ -30,9 +29,9 @@ export function toDataUrl(picture: ArrayBuffer) {
  * Builds the input for a user message.
  *
  * - adds the picture if there is one
- * - adds the text if it is not empty
+ * - adds the text
  */
-export function createInput({ text, pictureUrl }: Omit<ChatMessage, "role">) {
+export function createInput(text: string, pictureUrl?: string) {
   const content: object[] = [];
   if (pictureUrl) {
     const data = pictureUrl.slice(pictureUrl.indexOf(",") + 1);
@@ -41,9 +40,7 @@ export function createInput({ text, pictureUrl }: Omit<ChatMessage, "role">) {
       source: { type: "base64", media_type: "image/png", data },
     });
   }
-  if (text) {
-    content.push({ type: "text", text });
-  }
+  content.push({ type: "text", text });
   return { type: "user", message: { role: "user", content } };
 }
 

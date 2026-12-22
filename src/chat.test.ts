@@ -6,10 +6,7 @@ import { appendAnswer, createInput, parseOutput } from "@/chat";
 
 describe("createInput", () => {
   test("puts the picture before the text", () => {
-    const input = createInput({
-      text: "What is this?",
-      pictureUrl: "data:image/png;base64,AAAA",
-    });
+    const input = createInput("What is this?", "data:image/png;base64,AAAA");
     expect(input.message.content).toEqual([
       {
         type: "image",
@@ -19,12 +16,8 @@ describe("createInput", () => {
     ]);
   });
 
-  test("leaves out an empty text and a missing picture", () => {
-    expect(
-      createInput({ text: "", pictureUrl: "data:image/png;base64,AAAA" })
-        .message.content,
-    ).toHaveLength(1);
-    expect(createInput({ text: "Hi" }).message.content).toEqual([
+  test("leaves out a missing picture", () => {
+    expect(createInput("Hi").message.content).toEqual([
       { type: "text", text: "Hi" },
     ]);
   });

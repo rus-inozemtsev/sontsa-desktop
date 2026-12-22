@@ -105,8 +105,8 @@ New shapes and texts have the same size on the screen at any zoom. A saved, copi
 
 If [Claude Code](https://code.claude.com/docs/en/setup) is installed, a chat with Claude appears to the right of the canvas. Without it, there is no chat. The app looks for the `claude` command when it starts.
 
-- The current canvas is attached to your message if it is not empty and has changed since the last sent picture. It is sent only together with the message
-- **Canvas attached** removes the canvas from the message, **Attach canvas** adds it again
+- Claude sees the canvas: a picture of it is sent together with your message if the canvas is not empty and has changed since the last sent picture. The chat does not show this picture
+- The eye button below the message field hides the canvas from Claude and shows it again
 - `Enter` sends the message, `Shift+Enter` starts a new line
 - The button at the top of the panel starts a new chat. Chats are not saved
 - If you are not signed in, **Sign in** opens the sign-in page of Claude Code in the browser. Sontsa does not read or store the account data

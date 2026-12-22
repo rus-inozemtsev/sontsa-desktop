@@ -5,14 +5,7 @@
  * @see https://lucide.dev/guide/packages/lucide-react
  */
 import { type KeyboardEvent, useState } from "react";
-import {
-  ArrowUp,
-  Image,
-  ImagePlus,
-  LoaderCircle,
-  SquarePen,
-  X,
-} from "lucide-react";
+import { ArrowUp, Eye, EyeOff, LoaderCircle, SquarePen } from "lucide-react";
 import { toDataUrl } from "@/chat";
 import { ChatAnswer } from "@/ChatAnswer";
 import { Button } from "@/components/ui/button";
@@ -30,8 +23,8 @@ type ChatPanelProps = {
  *
  * - if Claude is not installed — renders nothing
  * - if the user is not signed in — shows a button that starts the sign-in
- * - attaches the canvas to the next message if it has changed since the last sent picture
- * - lets the user remove the canvas from the message and attach it again
+ * - sends the canvas with a message if it has changed since the last sent picture
+ * - lets the user turn the sending of the canvas off and on
  * - sends the message with Enter and shows the answer while it is being written
  * - keeps the keyboard events away from the shortcuts of the editor
  */
@@ -39,7 +32,7 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
   const chat = useChat();
   const [text, setText] = useState("");
   const [sentShapes, setSentShapes] = useState<Shape[] | null>(null);
-  const [attachChoice, setAttachChoice] = useState<boolean | null>(null);
+  const [isShared, setIsShared] = useState(true);
   const [isPreparing, setIsPreparing] = useState(false);
 
   if (chat.access === "unavailable") {
@@ -50,7 +43,7 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
   const isChanged = chat.messages.length === 0 || shapes !== sentShapes;
 
   /** Tells whether the next message contains the canvas. */
-  const isAttached = shapes.length > 0 && (attachChoice ?? isChanged);
+  const isAttached = isShared && shapes.length > 0 && isChanged;
 
   const canSend =
     !chat.isAnswering && !chat.isStopped && !isPreparing && text.trim() !== "";
@@ -59,7 +52,7 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
    * Sends the message.
    *
    * - clears the input
-   * - renders the canvas if it is attached
+   * - renders the canvas if the message must contain it
    * - if the canvas cannot be rendered — restores the text and shows a message
    * - sends the text with the picture
    */
@@ -76,14 +69,13 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
         setSentShapes(shapes);
       } catch (error) {
         setText(text);
-        await showError(error, "Failed to attach the canvas");
+        await showError(error, "Failed to send the canvas");
         return;
       } finally {
         setIsPreparing(false);
       }
     }
-    setAttachChoice(null);
-    chat.send({ text: text.trim(), pictureUrl });
+    chat.send(text.trim(), pictureUrl);
   }
 
   /** Starts a new chat and shows a message if it fails. */
@@ -143,23 +135,12 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
               )}
               {chat.messages.map((message, index) =>
                 message.role === "user" ? (
-                  <div
+                  <p
                     key={index}
-                    className="ml-8 flex flex-col gap-2 self-end rounded-lg bg-secondary px-3 py-2"
+                    className="ml-8 self-end rounded-lg bg-secondary px-3 py-2 wrap-anywhere whitespace-pre-wrap select-text"
                   >
-                    {message.pictureUrl && (
-                      <img
-                        src={message.pictureUrl}
-                        alt="Attached picture"
-                        className="max-h-40 rounded-md object-contain"
-                      />
-                    )}
-                    {message.text && (
-                      <p className="wrap-anywhere whitespace-pre-wrap select-text">
-                        {message.text}
-                      </p>
-                    )}
-                  </div>
+                    {message.text}
+                  </p>
                 ) : (
                   <ChatAnswer key={index} text={message.text} />
                 ),
@@ -184,29 +165,21 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
               className="field-sizing-content max-h-40 min-h-10 resize-none px-1 outline-none placeholder:text-muted-foreground"
             />
             <div className="flex justify-between">
-              {isAttached ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  title="Remove the canvas from the message"
-                  onClick={() => setAttachChoice(false)}
-                >
-                  <Image />
-                  Canvas attached
-                  <X />
-                </Button>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  title="Attach the canvas to the message"
-                  disabled={shapes.length === 0}
-                  onClick={() => setAttachChoice(true)}
-                >
-                  <ImagePlus />
-                  Attach canvas
-                </Button>
-              )}
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title={
+                  isShared
+                    ? "Claude sees the canvas. Click to hide it"
+                    : "Claude does not see the canvas. Click to show it"
+                }
+                aria-label="Show the canvas to Claude"
+                aria-pressed={isShared}
+                className={isShared ? undefined : "text-muted-foreground"}
+                onClick={() => setIsShared(!isShared)}
+              >
+                {isShared ? <Eye /> : <EyeOff />}
+              </Button>
               <Button
                 size="icon-sm"
                 title="Send"

@@ -101,14 +101,16 @@ export function useChat() {
     }
   }
 
-  /** Shows a user message and sends it to Claude. */
-  async function send(message: Omit<ChatMessage, "role">) {
-    setMessages((current) => [...current, { role: "user", ...message }]);
+  /** Shows a user message and sends it to Claude with the picture if there is one. */
+  async function send(text: string, pictureUrl?: string) {
+    setMessages((current) => [...current, { role: "user", text }]);
     setIsAnswering(true);
     setError(null);
     try {
       await start();
-      await invoke("send_chat_message", { message: createInput(message) });
+      await invoke("send_chat_message", {
+        message: createInput(text, pictureUrl),
+      });
     } catch (reason) {
       fail(reason);
     }
