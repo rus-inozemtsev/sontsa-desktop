@@ -8,6 +8,7 @@ import { type KeyboardEvent, useState } from "react";
 import { ArrowUp, Eye, EyeOff, LoaderCircle, SquarePen } from "lucide-react";
 import { toDataUrl } from "@/chat";
 import { ChatAnswer } from "@/ChatAnswer";
+import { ChatInstallHint } from "@/ChatInstallHint";
 import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
 import type { Shape } from "@/shapes";
@@ -21,7 +22,7 @@ type ChatPanelProps = {
 /**
  * Renders the chat with Claude next to the canvas.
  *
- * - if Claude is not installed — renders nothing
+ * - if Claude Code is not installed — renders the hint about it instead
  * - if the user is not signed in — shows a button that starts the sign-in
  * - sends the canvas with a message if it has changed since the last sent picture
  * - lets the user turn the sending of the canvas off and on
@@ -35,8 +36,11 @@ export function ChatPanel({ shapes, getPicture }: ChatPanelProps) {
   const [isShared, setIsShared] = useState(true);
   const [isPreparing, setIsPreparing] = useState(false);
 
-  if (chat.access === "unavailable") {
+  if (chat.access === "unknown") {
     return null;
+  }
+  if (chat.access === "not-installed") {
+    return <ChatInstallHint />;
   }
 
   /** Tells whether the conversation does not contain the current canvas. */

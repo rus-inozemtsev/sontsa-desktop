@@ -103,7 +103,7 @@ New shapes and texts have the same size on the screen at any zoom. A saved, copi
 
 ## Chat
 
-If [Claude Code](https://code.claude.com/docs/en/setup) is installed, a chat with Claude appears to the right of the canvas. Without it, there is no chat. The app looks for the `claude` command when it starts.
+If [Claude Code](https://code.claude.com/docs/en/setup) is installed, a chat with Claude appears to the right of the canvas. The app looks for the `claude` command when it starts. If only the Claude desktop app is installed, a line at the bottom of the canvas links to the installation page of Claude Code; it can be closed permanently. Without both, there is no chat.
 
 - Claude sees the canvas: a picture of it is sent together with your message if the canvas is not empty and has changed since the last sent picture. The chat does not show this picture
 - The eye button below the message field hides the canvas from Claude and shows it again

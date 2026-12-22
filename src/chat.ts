@@ -15,6 +15,11 @@ export type ChatMessage = {
 export type ChatOutput =
   { type: "text"; text: string } | { type: "end"; error?: string };
 
+/** Tells whether an error of Claude asks the user to sign in. */
+export function isSignInError(error: string) {
+  return error.includes("/login");
+}
+
 /** Converts a PNG picture to a data URL. */
 export function toDataUrl(picture: ArrayBuffer) {
   return new Promise<string>((resolve, reject) => {

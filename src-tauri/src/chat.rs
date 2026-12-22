@@ -183,17 +183,30 @@ fn check_account(app: &AppHandle) -> Result<bool, Box<dyn Error>> {
 /// - starts the tool, which opens the sign-in page in the browser
 /// - stops the previous sign-in
 /// - waits until the tool closes its output
+/// - if there is still no account — returns an error with the text of the error output
 fn run_sign_in(app: &AppHandle, state: &ChatState) -> Result<(), Box<dyn Error>> {
     let mut child = create_command(app)?
         .args(["auth", "login"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()?;
     let stdout = child.stdout.take().ok_or("the output is not available")?;
+    let mut stderr = child
+        .stderr
+        .take()
+        .ok_or("the error output is not available")?;
     replace(&state.sign_in, Some(child))?;
     std::io::copy(&mut BufReader::new(stdout), &mut std::io::sink())?;
-    Ok(())
+    if check_account(app)? {
+        return Ok(());
+    }
+    let mut error = String::new();
+    stderr.read_to_string(&mut error)?;
+    match error.trim() {
+        "" => Err("The sign-in was not completed".into()),
+        error => Err(error.into()),
+    }
 }
 
 /// Tells whether the command line tool is installed.
@@ -208,12 +221,10 @@ pub fn is_chat_signed_in(app: AppHandle) -> Result<bool, String> {
     check_account(&app).map_err(|error| error.to_string())
 }
 
-/// Signs the user in and tells whether it succeeded, or returns a text of the error if it fails.
+/// Signs the user in and returns a text of the error if it fails.
 #[tauri::command(async)]
-pub fn sign_in_to_chat(app: AppHandle, state: State<'_, ChatState>) -> Result<bool, String> {
-    run_sign_in(&app, &state)
-        .and_then(|_| check_account(&app))
-        .map_err(|error| error.to_string())
+pub fn sign_in_to_chat(app: AppHandle, state: State<'_, ChatState>) -> Result<(), String> {
+    run_sign_in(&app, &state).map_err(|error| error.to_string())
 }
 
 /// Starts a conversation and returns a text of the error if it fails.

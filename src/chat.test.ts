@@ -2,7 +2,7 @@
  * @see https://bun.sh/docs/test/writing-tests
  */
 import { describe, expect, test } from "bun:test";
-import { appendAnswer, createInput, parseOutput } from "@/chat";
+import { appendAnswer, createInput, isSignInError, parseOutput } from "@/chat";
 
 describe("createInput", () => {
   test("puts the picture before the text", () => {
@@ -78,4 +78,9 @@ test("appendAnswer starts an answer and extends it", () => {
     question,
     { role: "assistant", text: "Hello" },
   ]);
+});
+
+test("isSignInError recognizes a request to sign in", () => {
+  expect(isSignInError("Not logged in · Please run /login")).toBe(true);
+  expect(isSignInError("You've hit your session limit")).toBe(false);
 });

@@ -8,14 +8,16 @@ import {
   appendAnswer,
   type ChatMessage,
   createInput,
+  isSignInError,
   parseOutput,
 } from "@/chat";
 
 /** Message about the conversation from the native side. */
 type ChatEvent = { type: "line" | "exit"; data: string };
 
-/** State of the access: not known or no tool, no account, sign-in in the browser, ready. */
-type Access = "unavailable" | "signed-out" | "signing-in" | "ready";
+/** State of the access: not known, no tool, no account, sign-in in the browser, ready. */
+type Access =
+  "unknown" | "not-installed" | "signed-out" | "signing-in" | "ready";
 
 /**
  * Controls the conversation with Claude.
@@ -28,7 +30,7 @@ type Access = "unavailable" | "signed-out" | "signing-in" | "ready";
 export function useChat() {
   const channelRef = useRef<Channel<ChatEvent> | null>(null);
   const signInRef = useRef(0);
-  const [access, setAccess] = useState<Access>("unavailable");
+  const [access, setAccess] = useState<Access>("unknown");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isAnswering, setIsAnswering] = useState(false);
   const [isStopped, setIsStopped] = useState(false);
@@ -44,6 +46,8 @@ export function useChat() {
     async function checkAccess() {
       if (await invoke<boolean>("is_chat_available")) {
         await checkAccount();
+      } else {
+        setAccess("not-installed");
       }
     }
     checkAccess().catch((reason) =>
@@ -51,10 +55,21 @@ export function useChat() {
     );
   }, []);
 
-  /** Finishes the answer with an error and checks the account. */
+  /**
+   * Finishes the answer with an error.
+   *
+   * - shows the error
+   * - if the error asks to sign in — offers the sign-in
+   * - otherwise — checks the account
+   */
   function fail(reason: unknown) {
+    const message = String(reason);
     setIsAnswering(false);
-    setError(String(reason));
+    setError(message);
+    if (isSignInError(message)) {
+      setAccess("signed-out");
+      return;
+    }
     checkAccount().catch(console.error);
   }
 
@@ -138,14 +153,11 @@ export function useChat() {
     setAccess("signing-in");
     setError(null);
     try {
-      const isSignedIn = await invoke<boolean>("sign_in_to_chat");
-      if (attempt !== signInRef.current) {
-        return;
-      }
-      if (isSignedIn) {
+      await invoke("sign_in_to_chat");
+      if (attempt === signInRef.current) {
         await reset();
+        setAccess("ready");
       }
-      setAccess(isSignedIn ? "ready" : "signed-out");
     } catch (reason) {
       if (attempt === signInRef.current) {
         setAccess("signed-out");
