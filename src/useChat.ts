@@ -1,0 +1,165 @@
+/**
+ * @see https://v2.tauri.app/develop/calling-rust/#channels
+ * @see https://react.dev/reference/react/useEffect
+ */
+import { useEffect, useRef, useState } from "react";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import {
+  appendAnswer,
+  type ChatMessage,
+  createInput,
+  parseOutput,
+} from "@/chat";
+
+/** Message about the conversation from the native side. */
+type ChatEvent = { type: "line" | "exit"; data: string };
+
+/** State of the access: not known or no tool, no account, sign-in in the browser, ready. */
+type Access = "unavailable" | "signed-out" | "signing-in" | "ready";
+
+/**
+ * Controls the conversation with Claude.
+ *
+ * - finds out at the start whether Claude is installed and whether the user is signed in
+ * - starts the conversation with the first message
+ * - collects the answer while it is being written
+ * - stops the conversation when a new one is requested
+ */
+export function useChat() {
+  const channelRef = useRef<Channel<ChatEvent> | null>(null);
+  const signInRef = useRef(0);
+  const [access, setAccess] = useState<Access>("unavailable");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isAnswering, setIsAnswering] = useState(false);
+  const [isStopped, setIsStopped] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  /** Updates the access after a check of the account. */
+  async function checkAccount() {
+    const isSignedIn = await invoke<boolean>("is_chat_signed_in");
+    setAccess(isSignedIn ? "ready" : "signed-out");
+  }
+
+  useEffect(() => {
+    async function checkAccess() {
+      if (await invoke<boolean>("is_chat_available")) {
+        await checkAccount();
+      }
+    }
+    checkAccess().catch((reason) =>
+      console.error("Failed to check the access to Claude:", reason),
+    );
+  }, []);
+
+  /** Finishes the answer with an error and checks the account. */
+  function fail(reason: unknown) {
+    setIsAnswering(false);
+    setError(String(reason));
+    checkAccount().catch(console.error);
+  }
+
+  /**
+   * Handles an event of the conversation.
+   *
+   * - part of the answer — adds it to the messages
+   * - end of the answer — allows the next message and shows the error if there is one
+   * - end of the process — stops the conversation
+   */
+  function handleEvent({ type, data }: ChatEvent) {
+    if (type === "exit") {
+      setIsStopped(true);
+      fail(data || "The chat has stopped. Start a new one.");
+      return;
+    }
+    const output = parseOutput(data);
+    if (output?.type === "text") {
+      setMessages((current) => appendAnswer(current, output.text));
+    } else if (output?.error) {
+      fail(output.error);
+    } else if (output) {
+      setIsAnswering(false);
+    }
+  }
+
+  /** Starts the conversation if it is not started. */
+  async function start() {
+    if (channelRef.current) {
+      return;
+    }
+    const channel = new Channel<ChatEvent>();
+    channel.onmessage = (event) => {
+      if (channelRef.current === channel) {
+        handleEvent(event);
+      }
+    };
+    channelRef.current = channel;
+    try {
+      await invoke("start_chat", { events: channel });
+    } catch (reason) {
+      channelRef.current = null;
+      throw reason;
+    }
+  }
+
+  /** Shows a user message and sends it to Claude. */
+  async function send(message: Omit<ChatMessage, "role">) {
+    setMessages((current) => [...current, { role: "user", ...message }]);
+    setIsAnswering(true);
+    setError(null);
+    try {
+      await start();
+      await invoke("send_chat_message", { message: createInput(message) });
+    } catch (reason) {
+      fail(reason);
+    }
+  }
+
+  /** Stops the conversation and clears the messages. */
+  async function reset() {
+    channelRef.current = null;
+    setMessages([]);
+    setIsAnswering(false);
+    setIsStopped(false);
+    setError(null);
+    await invoke("stop_chat");
+  }
+
+  /**
+   * Signs the user in through the browser.
+   *
+   * - starts the sign-in, which replaces the previous attempt
+   * - ignores the result if a newer attempt is started
+   * - clears the conversation that was started without an account
+   */
+  async function signIn() {
+    const attempt = ++signInRef.current;
+    setAccess("signing-in");
+    setError(null);
+    try {
+      const isSignedIn = await invoke<boolean>("sign_in_to_chat");
+      if (attempt !== signInRef.current) {
+        return;
+      }
+      if (isSignedIn) {
+        await reset();
+      }
+      setAccess(isSignedIn ? "ready" : "signed-out");
+    } catch (reason) {
+      if (attempt === signInRef.current) {
+        setAccess("signed-out");
+        setError(String(reason));
+      }
+    }
+  }
+
+  return {
+    access,
+    messages,
+    isAnswering,
+    isStopped,
+    error,
+    send,
+    reset,
+    signIn,
+  };
+}

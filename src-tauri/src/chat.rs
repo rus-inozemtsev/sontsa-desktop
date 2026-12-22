@@ -1,0 +1,236 @@
+//! @see https://code.claude.com/docs/en/headless
+//! @see https://code.claude.com/docs/en/cli-reference
+//! @see https://code.claude.com/docs/en/setup
+//! @see https://v2.tauri.app/develop/calling-frontend/#channels
+//! @see https://v2.tauri.app/develop/state-management/
+//! @see https://doc.rust-lang.org/std/process/struct.Command.html
+
+use std::{
+    env,
+    error::Error,
+    io::{BufRead, BufReader, Read, Write},
+    path::PathBuf,
+    process::{Child, Command, Stdio},
+    sync::Mutex,
+};
+
+use serde::Serialize;
+use serde_json::Value;
+use tauri::{AppHandle, Manager, State, ipc::Channel};
+
+/// File names of the command line tool.
+#[cfg(not(windows))]
+const FILE_NAMES: [&str; 1] = ["claude"];
+#[cfg(windows)]
+const FILE_NAMES: [&str; 2] = ["claude.exe", "claude.cmd"];
+
+/// Folder of the native installation, relative to the home folder.
+const NATIVE_DIR: &str = ".local/bin";
+
+/// Folders of the other installations that the `PATH` of a desktop app does not contain.
+#[cfg(not(windows))]
+const SHARED_DIRS: [&str; 2] = ["/opt/homebrew/bin", "/usr/local/bin"];
+#[cfg(windows)]
+const SHARED_DIRS: [&str; 0] = [];
+
+/// Arguments that start a conversation over the standard streams without tools and user customizations.
+const CHAT_ARGS: [&str; 14] = [
+    "--print",
+    "--input-format",
+    "stream-json",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--include-partial-messages",
+    "--no-session-persistence",
+    "--safe-mode",
+    "--strict-mcp-config",
+    "--disable-slash-commands",
+    "--tools",
+    "",
+    "--system-prompt",
+];
+
+/// Instructions for the model.
+const SYSTEM_PROMPT: &str = "You are Claude, the assistant in the chat panel of Sontsa, a screenshot editor. \
+    The user discusses pictures with you. The pictures can contain arrows, frames and texts that the user drew to point at details. \
+    You cannot see the editor, change the picture, open files or run commands: you see only the pictures attached to the messages. \
+    Answer briefly in the language of the user. The panel is narrow: use simple Markdown and no tables.";
+
+/// Running processes of the command line tool.
+#[derive(Default)]
+pub struct ChatState {
+    conversation: Mutex<Option<Child>>,
+    sign_in: Mutex<Option<Child>>,
+}
+
+/// Message about a conversation for the interface.
+#[derive(Clone, Serialize)]
+#[serde(tag = "type", content = "data", rename_all = "lowercase")]
+pub enum ChatEvent {
+    /// Line of the JSON output.
+    Line(String),
+    /// End of the process with the text of its error output.
+    Exit(String),
+}
+
+/// Finds the command line tool.
+///
+/// - lists the folders from `PATH`, the folder of the native installation and the shared folders
+/// - returns the first existing file
+fn find_tool(app: &AppHandle) -> Option<PathBuf> {
+    let path = env::var_os("PATH").unwrap_or_default();
+    env::split_paths(&path)
+        .chain(app.path().home_dir().map(|home| home.join(NATIVE_DIR)))
+        .chain(SHARED_DIRS.map(PathBuf::from))
+        .flat_map(|dir| FILE_NAMES.map(|name| dir.join(name)))
+        .find(|file| file.is_file())
+}
+
+/// Prepares a call of the command line tool.
+///
+/// - finds the tool
+/// - sets the temporary folder as the working folder
+/// - on Windows — hides the console window
+fn create_command(app: &AppHandle) -> Result<Command, Box<dyn Error>> {
+    let mut command = Command::new(find_tool(app).ok_or("Claude is not installed")?);
+    command.current_dir(env::temp_dir());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+
+        /// Flag that starts a process without a console window.
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    Ok(command)
+}
+
+/// Replaces a running process and stops the previous one.
+fn replace(slot: &Mutex<Option<Child>>, child: Option<Child>) -> Result<(), Box<dyn Error>> {
+    let previous = std::mem::replace(&mut *slot.lock().map_err(|error| error.to_string())?, child);
+    if let Some(mut previous) = previous {
+        let _ = previous.kill();
+        previous.wait()?;
+    }
+    Ok(())
+}
+
+/// Starts a conversation.
+///
+/// - starts the tool and stops the previous conversation
+/// - passes each line of the output to the channel on a background thread
+/// - after the end of the output — passes the text of the error output
+fn start(
+    app: &AppHandle,
+    state: &ChatState,
+    events: Channel<ChatEvent>,
+) -> Result<(), Box<dyn Error>> {
+    let mut child = create_command(app)?
+        .args(CHAT_ARGS)
+        .arg(SYSTEM_PROMPT)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let stdout = child.stdout.take().ok_or("the output is not available")?;
+    let mut stderr = child
+        .stderr
+        .take()
+        .ok_or("the error output is not available")?;
+    replace(&state.conversation, Some(child))?;
+
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            let _ = events.send(ChatEvent::Line(line));
+        }
+        let mut error = String::new();
+        let _ = stderr.read_to_string(&mut error);
+        let _ = events.send(ChatEvent::Exit(error.trim().into()));
+    });
+    Ok(())
+}
+
+/// Writes a message to the input of the running conversation as one line.
+fn send(state: &ChatState, message: &Value) -> Result<(), Box<dyn Error>> {
+    let mut conversation = state
+        .conversation
+        .lock()
+        .map_err(|error| error.to_string())?;
+    let input = conversation
+        .as_mut()
+        .and_then(|child| child.stdin.as_mut())
+        .ok_or("the conversation is not started")?;
+    writeln!(input, "{message}")?;
+    input.flush()?;
+    Ok(())
+}
+
+/// Tells whether the tool has an account to work with.
+fn check_account(app: &AppHandle) -> Result<bool, Box<dyn Error>> {
+    let output = create_command(app)?
+        .args(["auth", "status"])
+        .stdin(Stdio::null())
+        .output()?;
+    Ok(output.status.success())
+}
+
+/// Starts the sign-in of the tool.
+///
+/// - starts the tool, which opens the sign-in page in the browser
+/// - stops the previous sign-in
+/// - waits until the tool closes its output
+fn run_sign_in(app: &AppHandle, state: &ChatState) -> Result<(), Box<dyn Error>> {
+    let mut child = create_command(app)?
+        .args(["auth", "login"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let stdout = child.stdout.take().ok_or("the output is not available")?;
+    replace(&state.sign_in, Some(child))?;
+    std::io::copy(&mut BufReader::new(stdout), &mut std::io::sink())?;
+    Ok(())
+}
+
+/// Tells whether the command line tool is installed.
+#[tauri::command(async)]
+pub fn is_chat_available(app: AppHandle) -> bool {
+    find_tool(&app).is_some()
+}
+
+/// Tells whether the user is signed in and returns a text of the error if the check fails.
+#[tauri::command(async)]
+pub fn is_chat_signed_in(app: AppHandle) -> Result<bool, String> {
+    check_account(&app).map_err(|error| error.to_string())
+}
+
+/// Signs the user in and tells whether it succeeded, or returns a text of the error if it fails.
+#[tauri::command(async)]
+pub fn sign_in_to_chat(app: AppHandle, state: State<'_, ChatState>) -> Result<bool, String> {
+    run_sign_in(&app, &state)
+        .and_then(|_| check_account(&app))
+        .map_err(|error| error.to_string())
+}
+
+/// Starts a conversation and returns a text of the error if it fails.
+#[tauri::command(async)]
+pub fn start_chat(
+    app: AppHandle,
+    state: State<'_, ChatState>,
+    events: Channel<ChatEvent>,
+) -> Result<(), String> {
+    start(&app, &state, events).map_err(|error| error.to_string())
+}
+
+/// Sends a message to the conversation and returns a text of the error if it fails.
+#[tauri::command(async)]
+pub fn send_chat_message(state: State<'_, ChatState>, message: Value) -> Result<(), String> {
+    send(&state, &message).map_err(|error| error.to_string())
+}
+
+/// Stops the conversation and returns a text of the error if it fails.
+#[tauri::command(async)]
+pub fn stop_chat(state: State<'_, ChatState>) -> Result<(), String> {
+    replace(&state.conversation, None).map_err(|error| error.to_string())
+}

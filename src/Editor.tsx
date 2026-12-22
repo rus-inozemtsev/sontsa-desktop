@@ -14,6 +14,7 @@ import {
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { ChatPanel } from "@/ChatPanel";
 import { DEFAULT_COLOR } from "@/colors";
 import {
   clampPoint,
@@ -65,6 +66,9 @@ const LAYER_DIRECTIONS: Record<string, number> = {
   BracketRight: 1,
 };
 
+/** Largest side of a picture for the chat in pixels. */
+const CHAT_PICTURE_SIDE = 2000;
+
 /** Pointer action in progress with the shape as it was at the start. */
 type Drag =
   | { type: "move"; shape: Shape; from: Point }
@@ -85,6 +89,7 @@ type Drag =
  * - crops an image
  * - moves and scales the visible part of the scene
  * - saves, copies and shares the scene as a PNG picture
+ * - passes the scene as a PNG picture to the chat
  */
 export function Editor() {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -568,93 +573,104 @@ export function Editor() {
         onCopy={handleCopy}
         onShare={handleShare}
       />
-      <div ref={canvasRef} className="relative min-h-0 flex-1 overflow-hidden">
-        <svg
-          ref={svgRef}
-          aria-label="Editor"
-          className={`size-full touch-none select-none ${cursor}`}
-          onPointerDownCapture={handlePointerDownCapture}
-          onPointerDown={handleScenePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          onClick={handleClick}
-          onDoubleClick={handleDoubleClick}
-          onDragStart={(event) => event.preventDefault()}
+      <div className="flex min-h-0 flex-1">
+        <div
+          ref={canvasRef}
+          className="relative min-w-0 flex-1 overflow-hidden"
         >
-          <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
-            {visibleShapes.map((shape) => (
-              <g
-                key={shape.id}
-                className={
-                  isSelecting && !isSpaceHeld ? "cursor-move" : undefined
-                }
-                onPointerDown={(event) => handleShapePointerDown(event, shape)}
-                onClick={(event) => handleShapeClick(event, shape)}
-              >
-                <ShapeView shape={shape} />
-              </g>
-            ))}
-            {selected && (
-              <ShapeFrame
-                shape={selected}
-                zoom={view.zoom}
-                onHandlePointerDown={(event, handle) =>
-                  startDrag(event, {
-                    type: "resize",
-                    shape: selected,
-                    handle,
-                    isNew: false,
-                  })
-                }
-              />
-            )}
-            {cropDraft && (
-              <CropOverlay
-                draft={cropDraft}
-                zoom={view.zoom}
-                isSpaceHeld={isSpaceHeld}
-                onFramePointerDown={(event) =>
-                  handleFramePointerDown(event, cropDraft.frame)
-                }
-                onHandlePointerDown={(event, handle) =>
-                  startCropDrag(event, cropDraft.frame, handle)
-                }
-              />
-            )}
-          </g>
-        </svg>
-        {shapes.length === 0 && !textDraft && <EmptyHint />}
-        {textDraft && (
-          <TextField
-            key={textDraft.id}
-            draft={textDraft}
-            view={view}
-            color={color}
-            onCommit={(text) => commitText(textDraft, text)}
-          />
-        )}
-        {cropDraft && (
-          <CropBar
-            onReset={() =>
-              setCropDraft({
-                ...cropDraft,
-                frame: getFrame(getUncropped(cropDraft.image)),
-              })
-            }
-            onCancel={() => setCropDraft(null)}
-            onApply={() => applyCrop(cropDraft)}
-          />
-        )}
-        <Button
-          variant="outline"
-          size="sm"
-          title="Show the actual size"
-          className="absolute bottom-4 left-4 tabular-nums"
-          onClick={showActualSize}
-        >
-          {Math.round(view.zoom * 100)}%
-        </Button>
+          <svg
+            ref={svgRef}
+            aria-label="Editor"
+            className={`size-full touch-none select-none ${cursor}`}
+            onPointerDownCapture={handlePointerDownCapture}
+            onPointerDown={handleScenePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onClick={handleClick}
+            onDoubleClick={handleDoubleClick}
+            onDragStart={(event) => event.preventDefault()}
+          >
+            <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
+              {visibleShapes.map((shape) => (
+                <g
+                  key={shape.id}
+                  className={
+                    isSelecting && !isSpaceHeld ? "cursor-move" : undefined
+                  }
+                  onPointerDown={(event) =>
+                    handleShapePointerDown(event, shape)
+                  }
+                  onClick={(event) => handleShapeClick(event, shape)}
+                >
+                  <ShapeView shape={shape} />
+                </g>
+              ))}
+              {selected && (
+                <ShapeFrame
+                  shape={selected}
+                  zoom={view.zoom}
+                  onHandlePointerDown={(event, handle) =>
+                    startDrag(event, {
+                      type: "resize",
+                      shape: selected,
+                      handle,
+                      isNew: false,
+                    })
+                  }
+                />
+              )}
+              {cropDraft && (
+                <CropOverlay
+                  draft={cropDraft}
+                  zoom={view.zoom}
+                  isSpaceHeld={isSpaceHeld}
+                  onFramePointerDown={(event) =>
+                    handleFramePointerDown(event, cropDraft.frame)
+                  }
+                  onHandlePointerDown={(event, handle) =>
+                    startCropDrag(event, cropDraft.frame, handle)
+                  }
+                />
+              )}
+            </g>
+          </svg>
+          {shapes.length === 0 && !textDraft && <EmptyHint />}
+          {textDraft && (
+            <TextField
+              key={textDraft.id}
+              draft={textDraft}
+              view={view}
+              color={color}
+              onCommit={(text) => commitText(textDraft, text)}
+            />
+          )}
+          {cropDraft && (
+            <CropBar
+              onReset={() =>
+                setCropDraft({
+                  ...cropDraft,
+                  frame: getFrame(getUncropped(cropDraft.image)),
+                })
+              }
+              onCancel={() => setCropDraft(null)}
+              onApply={() => applyCrop(cropDraft)}
+            />
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            title="Show the actual size"
+            className="absolute bottom-4 left-4 tabular-nums"
+            onClick={showActualSize}
+          >
+            {Math.round(view.zoom * 100)}%
+          </Button>
+        </div>
+        <ChatPanel
+          canAttach={shapes.length > 0}
+          getPicture={() => renderPng(shapes, CHAT_PICTURE_SIDE)}
+        />
       </div>
     </div>
   );

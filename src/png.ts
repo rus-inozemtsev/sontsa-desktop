@@ -12,7 +12,7 @@ import {
   type Shape,
 } from "@/shapes";
 
-/** Largest side of the picture in pixels. */
+/** Default largest side of the picture in pixels. */
 const MAX_SIDE = 8192;
 
 /** Returns the outline of a drawn shape. */
@@ -67,11 +67,11 @@ function drawText(
  * Renders shapes to a PNG picture.
  *
  * - crops the picture to the shapes
- * - selects the scale that keeps the full resolution of the images
+ * - selects the scale that keeps the full resolution of the images within the largest side
  * - draws the shapes from the bottom layer to the top one
  * - returns the bytes of the picture
  */
-export async function renderPng(shapes: Shape[]) {
+export async function renderPng(shapes: Shape[], maxSide = MAX_SIDE) {
   const images = new Map<number, HTMLImageElement>();
   for (const shape of shapes) {
     if (shape.type === "image") {
@@ -86,7 +86,7 @@ export async function renderPng(shapes: Shape[]) {
   const minScale = imageScales.length > 0 ? 1 : window.devicePixelRatio;
   const scale = Math.min(
     Math.max(minScale, ...imageScales),
-    MAX_SIDE / Math.max(bounds.width, bounds.height),
+    maxSide / Math.max(bounds.width, bounds.height),
   );
 
   const canvas = document.createElement("canvas");

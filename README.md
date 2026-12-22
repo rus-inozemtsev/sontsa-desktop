@@ -22,7 +22,7 @@ The linter, the formatter and the type checker are built into [Bun](https://bun.
 | `bun fmt`         | Formats all files                                           |
 | `bun fmt --check` | Lists files that are not formatted and does not change them |
 | `bun check`       | Checks the types                                            |
-| `bun test`        | Runs the tests of the geometry                              |
+| `bun test`        | Runs the tests                                              |
 
 Run all checks before a commit:
 
@@ -100,6 +100,17 @@ New shapes and texts have the same size on the screen at any zoom. A saved, copi
 - If Telegram, WhatsApp or Claude is installed, hover over **Share** or focus it and press the down arrow key to open a menu with these apps. The apps are found when Sontsa starts
   - **Telegram** and **WhatsApp** open with the link in a new message
   - **Claude** receives the picture through the clipboard: a dialog explains how to paste it into a chat and opens the app. The picture is not uploaded
+
+## Chat
+
+If [Claude Code](https://code.claude.com/docs/en/setup) is installed, a chat with Claude appears to the right of the canvas. Without it, there is no chat. The app looks for the `claude` command when it starts.
+
+- **Attach picture** adds the current picture with all shapes to the next message. A picture is sent only this way
+- `Enter` sends the message, `Shift+Enter` starts a new line
+- The button at the top of the panel starts a new chat. Chats are not saved
+- If you are not signed in, **Sign in** opens the sign-in page of Claude Code in the browser. Sontsa does not read or store the account data
+
+The app runs the installed `claude` command without tools, so the chat cannot read files or run commands. It also ignores your `CLAUDE.md` files, hooks, plugins and MCP servers.
 
 ## Save
 

@@ -6,6 +6,7 @@
 //! @see https://docs.rs/tauri/latest/tauri/process/fn.current_binary.html
 //! @see https://ss64.com/mac/open.html
 
+mod chat;
 mod clipboard;
 mod export;
 mod scheme;
@@ -161,8 +162,15 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .manage(chat::ChatState::default())
         .invoke_handler(tauri::generate_handler![
             activate,
+            chat::is_chat_available,
+            chat::is_chat_signed_in,
+            chat::send_chat_message,
+            chat::sign_in_to_chat,
+            chat::start_chat,
+            chat::stop_chat,
             clipboard::copy_png,
             export::save_png,
             restart,
