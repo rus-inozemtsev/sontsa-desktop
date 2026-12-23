@@ -15,7 +15,7 @@ import {
 const HANDLE_RADIUS = 6;
 
 /** Width of the outline on the screen. */
-const OUTLINE_WIDTH = 1.5;
+export const OUTLINE_WIDTH = 1.5;
 
 type ShapeFrameProps = {
   shape: Shape;

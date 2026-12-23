@@ -1,9 +1,10 @@
 /**
  * @see https://react.dev/reference/react/useEffect
+ * @see https://react.dev/reference/react-dom/components/common
  * @see https://lucide.dev/guide/packages/lucide-react
  * @see https://base-ui.com/react/components/menu
  */
-import { useEffect, useState } from "react";
+import { type Ref, useEffect, useState } from "react";
 import { Menu } from "@base-ui/react/menu";
 import { Check, LoaderCircle, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ const MENU_CLOSE_DELAY = 150;
 type Action = { doneCaption: string; run: () => Promise<void> };
 
 type ActionButtonProps = {
+  ref?: Ref<HTMLButtonElement>;
   caption: string;
   label: string;
   Icon: LucideIcon;
@@ -37,6 +39,7 @@ type ActionButtonProps = {
  * - if there is a menu — opens it on hover or with the arrow keys
  */
 export function ActionButton({
+  ref,
   caption,
   label,
   Icon,
@@ -80,6 +83,7 @@ export function ActionButton({
 
   const button = (
     <Button
+      ref={ref}
       variant="ghost"
       size="icon"
       title={menu.length > 0 ? undefined : label}

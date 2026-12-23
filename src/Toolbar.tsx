@@ -6,7 +6,7 @@
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Element/mousedown_event
  */
-import { useEffect, useEffectEvent, useRef } from "react";
+import { type Ref, useEffect, useEffectEvent, useRef } from "react";
 import { flushSync } from "react-dom";
 import {
   Circle,
@@ -54,6 +54,7 @@ function finishTextInput() {
 }
 
 type ToolbarProps = {
+  copyButtonRef: Ref<HTMLButtonElement>;
   tool: Tool;
   color: string;
   canExport: boolean;
@@ -78,6 +79,7 @@ type ToolbarProps = {
  * - activates tools and colors, crops an image and saves the picture with keyboard shortcuts
  */
 export function Toolbar({
+  copyButtonRef,
   tool: activeTool,
   color,
   canExport,
@@ -176,6 +178,7 @@ export function Toolbar({
           </Button>
         </WithCaption>
         <ActionButton
+          ref={copyButtonRef}
           caption="Copy"
           label="Copy the picture"
           Icon={Copy}

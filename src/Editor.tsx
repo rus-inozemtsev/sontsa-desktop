@@ -2,13 +2,16 @@
  * @see https://v2.tauri.app/develop/calling-rust/
  * @see https://v2.tauri.app/plugin/clipboard/
  * @see https://react.dev/reference/react/useEffect
+ * @see https://react.dev/reference/react/useEffectEvent
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/Selection
  */
 import {
   type MouseEvent,
   type PointerEvent,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from "react";
@@ -37,9 +40,9 @@ import {
   type PictureFrame,
   toPicture,
 } from "@/pictureFrame";
-import { IS_MAC } from "@/platform";
+import { isCommandHeld } from "@/platform";
 import { renderPng } from "@/png";
-import { ShapeFrame } from "@/ShapeFrame";
+import { OUTLINE_WIDTH, ShapeFrame } from "@/ShapeFrame";
 import { ShapeView } from "@/ShapeView";
 import { type ShareApp, uploadPicture } from "@/share";
 import { TextField, type TextDraft } from "@/TextField";
@@ -102,6 +105,7 @@ type Drag =
  * - shows a hint while there are no shapes and no text is being typed
  * - draws a new shape with the active tool
  * - moves, resizes, recolors and deletes the selected shape and changes its layer
+ * - selects the whole scene and copies it with the keyboard
  * - edits an existing text
  * - crops an image
  * - moves and scales the visible part of the scene
@@ -112,6 +116,7 @@ type Drag =
 export function Editor() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const copyButtonRef = useRef<HTMLButtonElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const lastIdRef = useRef(0);
   const chatMovesRef = useRef<ChatMoves>({
@@ -124,6 +129,8 @@ export function Editor() {
   const [shapes, setShapes] = useState<Shape[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  /** Shapes at the moment when the whole scene was selected. */
+  const [selectedScene, setSelectedScene] = useState<Shape[] | null>(null);
   const [tool, setTool] = useState<Tool>("select");
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [textDraft, setTextDraft] = useState<TextDraft | null>(null);
@@ -139,6 +146,9 @@ export function Editor() {
   const selected = isSelecting
     ? shapes.find((shape) => shape.id === selectedId)
     : undefined;
+
+  /** Tells whether the whole scene is selected. Any change of the shapes ends this selection. */
+  const isSceneSelected = selectedScene === shapes && !textDraft && !cropDraft;
 
   /** Shapes without the text that is being edited and with the whole image that is being cropped. */
   const visibleShapes = shapes
@@ -254,10 +264,7 @@ export function Editor() {
         return;
       }
       const direction = LAYER_DIRECTIONS[event.code];
-      const isModified = IS_MAC
-        ? event.metaKey && !event.ctrlKey
-        : event.ctrlKey && !event.metaKey;
-      if (direction && isModified && !event.shiftKey) {
+      if (direction && isCommandHeld(event) && !event.shiftKey) {
         event.preventDefault();
         const offset = event.altKey ? direction * Infinity : direction;
         setShapes((current) => moveLayer(current, id, offset));
@@ -266,6 +273,41 @@ export function Editor() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [editableId]);
+
+  /**
+   * Selects or copies the whole scene with the pressed shortcut.
+   *
+   * - text input or crop in progress, or selected text on the page — does nothing
+   * - Command or Control with A — selects the scene instead of the shape
+   * - Command or Control with C — presses the copy button if the scene is selected
+   */
+  const handleSceneKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      !isCommandHeld(event) ||
+      event.altKey ||
+      event.shiftKey ||
+      textDraft ||
+      cropDraft ||
+      getSelection()?.type === "Range"
+    ) {
+      return;
+    }
+    if (event.code === "KeyA") {
+      event.preventDefault();
+      setSelectedId(null);
+      setSelectedScene(shapes.length > 0 ? shapes : null);
+    }
+    if (event.code === "KeyC" && isSceneSelected) {
+      event.preventDefault();
+      copyButtonRef.current?.click();
+    }
+  });
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => handleSceneKeyDown(event);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   /** Converts the pointer position to scene coordinates. */
   function getPoint(event: MouseEvent): Point {
@@ -280,10 +322,22 @@ export function Editor() {
     setIsDragging(true);
   }
 
-  /** Starts to move the scene if the Space key is held. */
+  /**
+   * Handles a press on the canvas before its shapes do.
+   *
+   * - clears the text selection of the page
+   * - Space key is held — starts to move the scene
+   * - otherwise — ends the selection of the whole scene
+   */
   function handlePointerDownCapture(event: PointerEvent) {
-    if (event.button === 0 && isSpaceHeld) {
+    getSelection()?.removeAllRanges();
+    if (event.button !== 0) {
+      return;
+    }
+    if (isSpaceHeld) {
       startDrag(event, { type: "pan", view, from: toCanvas(event) });
+    } else {
+      setSelectedScene(null);
     }
   }
 
@@ -669,6 +723,7 @@ export function Editor() {
     setTool(value);
     setCropDraft(null);
     setSelectedId(null);
+    setSelectedScene(null);
   }
 
   /** Sets the active color and applies it to the selected shape. */
@@ -716,6 +771,7 @@ export function Editor() {
   return (
     <div className="flex h-screen flex-col">
       <Toolbar
+        copyButtonRef={copyButtonRef}
         tool={tool}
         color={color}
         canExport={shapes.length > 0}
@@ -773,6 +829,14 @@ export function Editor() {
                       isNew: false,
                     })
                   }
+                />
+              )}
+              {isSceneSelected && (
+                <rect
+                  {...getBounds(shapes)}
+                  pointerEvents="none"
+                  className="fill-blue-500/10 stroke-blue-500"
+                  strokeWidth={OUTLINE_WIDTH / view.zoom}
                 />
               )}
               {cropDraft && (

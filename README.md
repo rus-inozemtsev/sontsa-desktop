@@ -168,6 +168,8 @@ Shortcuts inside the app window. Tools and colors are numbered from left to righ
 | `Ctrl+8`          | `Ctrl+8`                   | Crops an image                          |
 | `Ctrl+S`          | `Ctrl+S`                   | Saves the picture as a PNG file         |
 | Double `Esc`      | Double `Esc`               | Activates the selection tool            |
+| `Cmd+A`           | `Ctrl+A`                   | Selects the whole canvas                |
+| `Cmd+C`           | `Ctrl+C`                   | Copies the selected canvas as a picture |
 | `Cmd+Z`           | `Ctrl+Z`                   | Undoes the last change of the canvas    |
 | `Shift+Cmd+Z`     | `Ctrl+Shift+Z` or `Ctrl+Y` | Redoes the undone change                |
 | `Cmd+]`           | `Ctrl+]`                   | Moves the selected shape one layer up   |
@@ -175,7 +177,7 @@ Shortcuts inside the app window. Tools and colors are numbered from left to righ
 | `Option+Cmd+]`    | `Ctrl+Alt+]`               | Moves the selected shape to the top     |
 | `Option+Cmd+[`    | `Ctrl+Alt+[`               | Moves the selected shape to the bottom  |
 
-Undo covers all changes of the canvas, also the changes that the chat made: all changes of one answer are undone together. While you type, the same shortcut undoes the text input. It works for the canvas again when the input of the chat is empty. The app does not keep the history after it is closed.
+Undo covers all changes of the canvas, also the changes that the chat made: all changes of one answer are undone together. While you type, the same shortcut undoes the text input. It works for the canvas again when the input of the chat is empty. In the chat and in a text field, the shortcuts that select and copy the canvas work with the text. The app does not keep the history after it is closed.
 
 ## License
 
