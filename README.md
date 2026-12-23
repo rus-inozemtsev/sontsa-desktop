@@ -41,7 +41,30 @@ brew install gh
 gh auth login
 ```
 
-The release also needs the private key that signs updates, in the file `~/.tauri/sontsa-desktop.key`. The key is not in the repository. Keep a backup copy: without this key, installed apps cannot receive new versions.
+The release also needs the signing files in the folder `~/.tauri`. They are not in the repository. Keep a backup copy of the folder: without the update key, installed apps cannot receive new versions.
+
+| File                      | Purpose                                                      |
+| ------------------------- | ------------------------------------------------------------ |
+| `sontsa-desktop.env`      | The settings of the release: names and paths of the keys     |
+| `sontsa-desktop.key`      | The private key that signs updates                           |
+| `sontsa-developer-id.key` | The private key of the Developer ID certificate              |
+| `sontsa-developer-id.cer` | The Developer ID certificate                                 |
+| `AuthKey_<key id>.p8`     | The App Store Connect key that sends the app to notarization |
+
+`sontsa-desktop.env` sets these [variables](https://v2.tauri.app/distribute/sign/macos/):
+
+- `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+- `APPLE_SIGNING_IDENTITY`
+- `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH`
+
+On a new Mac, add the certificate and its key to the login keychain:
+
+```bash
+security import ~/.tauri/sontsa-developer-id.key -T /usr/bin/codesign
+security import ~/.tauri/sontsa-developer-id.cer
+```
+
+If `security find-identity -v -p codesigning` does not show the certificate, install the **Developer ID - G2** certificate from the [Apple PKI page](https://www.apple.com/certificateauthority/).
 
 Run the command on a Mac, on the `main` branch, with all changes committed:
 
@@ -51,9 +74,9 @@ bun run release patch
 
 Use `minor`, `major` or an exact version instead of `patch` when needed. The command:
 
-- checks that the GitHub CLI is signed in and the private key exists
+- checks that the GitHub CLI is signed in and the release settings exist
 - increases the version in `package.json`, which is the version of the app
-- builds the app for macOS
+- builds the app for macOS, signs it and sends the app and the installer to Apple for notarization
 - commits the new version and creates a `v<version>` tag
 - pushes the commit and the tag to GitHub
 - publishes a GitHub release with the files from `src-tauri/target/release/upload/`
@@ -64,10 +87,7 @@ Use `minor`, `major` or an exact version instead of `patch` when needed. The com
 | `sontsa_<version>_aarch64.app.tar.gz` | The archive that installed apps download to update        |
 | `latest.json`                         | The version, the address and the signature of the archive |
 
-The app has an ad-hoc signature and is not notarized by Apple. After a download from the internet, macOS blocks the first start. To allow it:
-
-1. Open the app and click **Done** in the warning.
-2. Open **System Settings → Privacy & Security** and click **Open Anyway**.
+The app is signed with a Developer ID certificate and notarized by Apple, so macOS opens it after a download without **Open Anyway**. Only the release is signed this way: other builds have an ad-hoc signature.
 
 If the build fails, no commit or tag is created. Run `git restore package.json` before the next attempt.
 

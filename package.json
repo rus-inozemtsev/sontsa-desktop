@@ -8,8 +8,8 @@
     "dev": "bun scripts/dev.ts",
     "build": "bun check && bun scripts/build.ts",
     "tauri": "tauri",
-    "preversion": "gh auth status && ls ~/.tauri/sontsa-desktop.key",
-    "version": "TAURI_SIGNING_PRIVATE_KEY=~/.tauri/sontsa-desktop.key TAURI_SIGNING_PRIVATE_KEY_PASSWORD= tauri build && bun scripts/release-files.ts",
+    "preversion": "gh auth status && ls ~/.tauri/sontsa-desktop.env",
+    "version": "bun --env-file=$HOME/.tauri/sontsa-desktop.env tauri build && bun --env-file=$HOME/.tauri/sontsa-desktop.env scripts/release-files.ts",
     "postversion": "git push --follow-tags && gh release create v$npm_package_version src-tauri/target/release/upload/* --repo rus-inozemtsev/sontsa-desktop --verify-tag --generate-notes",
     "release": "bun pm version"
   },
