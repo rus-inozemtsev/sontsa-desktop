@@ -77,6 +77,15 @@ describe("parseOutput", () => {
     ]);
   });
 
+  test("reports a failed connection but not an error of the server", () => {
+    const retry = { type: "system", subtype: "api_retry", attempt: 1 };
+    expect(
+      [null, 529].map((error_status) =>
+        parseOutput(JSON.stringify({ ...retry, error_status })),
+      ),
+    ).toEqual([{ type: "offline" }, null]);
+  });
+
   test("separates the texts of an answer", () => {
     const line = JSON.stringify({
       type: "stream_event",

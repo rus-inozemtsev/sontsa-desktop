@@ -68,7 +68,7 @@ export function ActionButton({
       await selected.run();
       setDoneCaption(selected.doneCaption);
     } catch (error) {
-      await showError(error);
+      await showError(error instanceof Error ? error.message : error);
     } finally {
       setIsRunning(false);
     }

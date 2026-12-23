@@ -34,10 +34,11 @@ const EMPTY_CANVAS_NOTE = "[The canvas is empty now]";
 /** Text that separates the parts of an answer before and after a tool call. */
 const PARAGRAPH_BREAK = "\n\n";
 
-/** Meaning of an output line: a part of the answer, a message for the canvas tools or the end of the answer. */
+/** Meaning of an output line: a part of the answer, a message for the canvas tools, a failed connection or the end of the answer. */
 export type ChatOutput =
   | { type: "text"; text: string }
   | { type: "mcp"; requestId: string; message: McpMessage }
+  | { type: "offline" }
   | { type: "end"; error?: string };
 
 /** Tells whether an error of Claude asks the user to sign in. */
@@ -98,6 +99,7 @@ export function createMcpInput(requestId: string, response: object) {
  * Reads a line of the output.
  *
  * - message for the canvas tools — returns the message
+ * - repeated request after a failed connection — returns the failure
  * - start of a text — returns a paragraph break
  * - part of a text — returns the text
  * - result — returns the end of the answer with the error if there is one
@@ -122,6 +124,13 @@ export function parseOutput(line: string): ChatOutput | null {
       requestId: output.request_id,
       message: output.request.message,
     };
+  }
+  if (
+    output.type === "system" &&
+    output.subtype === "api_retry" &&
+    output.error_status === null
+  ) {
+    return { type: "offline" };
   }
   if (output.type !== "stream_event") {
     return null;

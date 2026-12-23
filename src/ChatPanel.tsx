@@ -190,6 +190,12 @@ export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
                     className="size-4 animate-spin text-muted-foreground"
                   />
                 )}
+              {chat.isOffline && (
+                <p role="status" className="text-muted-foreground">
+                  No connection to Claude. The chat needs the internet and keeps
+                  trying. The canvas works without it.
+                </p>
+              )}
               {error}
             </div>
           </div>

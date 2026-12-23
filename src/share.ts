@@ -1,5 +1,7 @@
 /**
  * @see https://developer.mozilla.org/en-US/docs/Web/API/FormData
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch#exceptions
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static
  * @see https://core.telegram.org/api/links#share-links
  * @see https://v2.tauri.app/develop/calling-rust/
  * @see https://v2.tauri.app/plugin/opener/
@@ -16,17 +18,31 @@ const UPLOAD_URL = "https://sontsa-api.plotno.by/files";
 /** Address of the site page that shows a shared picture. */
 const VIEW_URL = "https://sontsa.plotno.by/view";
 
+/** Time limit of an upload, in milliseconds. */
+const UPLOAD_TIMEOUT = 60 * 1000;
+
+/** Text of the error that is shown when the API cannot be reached. */
+const OFFLINE_MESSAGE =
+  "The link needs an internet connection. Check the connection and try again. You can copy or save the picture without it.";
+
 /**
  * Uploads a PNG picture.
  *
  * - sends the picture to the API
+ * - if there is no connection or the time limit is exceeded — throws an error that explains it
  * - if the API rejects it — throws an error
  * - returns the address of the page with the picture
  */
 export async function uploadPicture(picture: ArrayBuffer) {
   const body = new FormData();
   body.append("file", new Blob([picture], { type: "image/png" }), "sontsa.png");
-  const response = await fetch(UPLOAD_URL, { method: "POST", body });
+  const response = await fetch(UPLOAD_URL, {
+    method: "POST",
+    body,
+    signal: AbortSignal.timeout(UPLOAD_TIMEOUT),
+  }).catch((error) => {
+    throw new Error(OFFLINE_MESSAGE, { cause: error });
+  });
   if (!response.ok) {
     throw new Error(`The picture cannot be uploaded: ${response.status}`);
   }

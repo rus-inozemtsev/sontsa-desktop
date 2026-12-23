@@ -38,6 +38,7 @@ export function useChat(actions: CanvasActions) {
   const [access, setAccess] = useState<Access>("unknown");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isAnswering, setIsAnswering] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
   const [isStopped, setIsStopped] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,6 +75,7 @@ export function useChat(actions: CanvasActions) {
   function fail(reason: unknown) {
     const message = String(reason);
     setIsAnswering(false);
+    setIsOffline(false);
     setError(message);
     if (isSignInError(message)) {
       setAccess("signed-out");
@@ -85,6 +87,7 @@ export function useChat(actions: CanvasActions) {
   /**
    * Handles an event of the conversation.
    *
+   * - failed connection — reports it until the next event
    * - part of the answer — adds it to the messages
    * - message for the canvas tools — handles it and sends the response
    * - end of the answer — allows the next message and shows the error if there is one
@@ -97,6 +100,9 @@ export function useChat(actions: CanvasActions) {
       return;
     }
     const output = parseOutput(data);
+    if (output) {
+      setIsOffline(output.type === "offline");
+    }
     if (output?.type === "text") {
       setMessages((current) => appendAnswer(current, output.text));
     } else if (output?.type === "mcp") {
@@ -104,9 +110,9 @@ export function useChat(actions: CanvasActions) {
       invoke("send_chat_message", {
         message: createMcpInput(output.requestId, response),
       }).catch(fail);
-    } else if (output?.error) {
+    } else if (output?.type === "end" && output.error) {
       fail(output.error);
-    } else if (output) {
+    } else if (output?.type === "end") {
       setIsAnswering(false);
     }
   }
@@ -151,6 +157,7 @@ export function useChat(actions: CanvasActions) {
     channelRef.current = null;
     setMessages([]);
     setIsAnswering(false);
+    setIsOffline(false);
     setIsStopped(false);
     setError(null);
     await invoke("stop_chat");
@@ -185,6 +192,7 @@ export function useChat(actions: CanvasActions) {
     access,
     messages,
     isAnswering,
+    isOffline,
     isStopped,
     error,
     send,

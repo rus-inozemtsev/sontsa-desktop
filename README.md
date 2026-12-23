@@ -124,6 +124,14 @@ New shapes and texts have the same size on the screen at any zoom. A saved, copi
 | `Cmd+0`                    | `Ctrl+0`                          | Shows the whole picture                |
 | `Cmd+1` or the zoom button | `Ctrl+Shift+1` or the zoom button | Shows the actual size                  |
 
+## Work Offline
+
+Sontsa has no accounts. Captures, the canvas, copying and saving work without the internet. Only three things need it:
+
+- a link to the picture, also for Telegram and WhatsApp: without a connection a message says so
+- the chat, which also needs a Claude account: it says that there is no connection and keeps trying
+- updates: the app checks for them again later
+
 ## Copy and Share
 
 - **Copy** copies the picture to the clipboard
