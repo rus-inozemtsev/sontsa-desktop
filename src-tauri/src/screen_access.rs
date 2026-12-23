@@ -39,8 +39,8 @@ pub fn ensure(app: &AppHandle) -> Result<bool, Box<dyn Error>> {
         }
     } else if ask(
         app,
-        "Sontsa cannot take screenshots",
-        "macOS does not allow Sontsa to record the screen. This also happens after an update if the permission was given to an older version. Click Continue and allow the access in the system window.",
+        "Allow screen recording",
+        "You are about to see a system message: macOS will ask you to turn on screen recording for Sontsa. It is needed to take screenshots.\n\nThis is safe. Other apps that work with your screen, such as Zoom and Loom, ask for the same permission.\n\nAfter you turn it on, restart Sontsa.",
         "Continue",
     ) {
         request(app)?;
