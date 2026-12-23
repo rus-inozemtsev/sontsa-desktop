@@ -11,6 +11,8 @@ mod clipboard;
 mod export;
 mod scheme;
 #[cfg(target_os = "macos")]
+mod screen_access;
+#[cfg(target_os = "macos")]
 mod screenshot;
 #[cfg(target_os = "macos")]
 mod tray;
@@ -71,7 +73,8 @@ fn focus_main_window(app: &AppHandle) {
 
 /// Sends a new screenshot to the editor.
 ///
-/// - runs the capture function on a background thread
+/// - checks the screen recording permission on a background thread
+/// - runs the capture function if the permission is granted
 /// - if there is an image — emits the screenshot event and brings the main window to the front
 /// - logs an error if a step fails
 #[cfg(target_os = "macos")]
@@ -80,14 +83,17 @@ fn send_screenshot(app: &AppHandle, capture: screenshot::Capture) {
 
     let app = app.clone();
     std::thread::spawn(move || {
-        let result = capture().and_then(|image| {
-            if let Some(image) = image {
+        let send = || -> Result<(), Box<dyn std::error::Error>> {
+            if !screen_access::ensure(&app)? {
+                return Ok(());
+            }
+            if let Some(image) = capture()? {
                 app.emit(SCREENSHOT_EVENT, image)?;
                 focus_main_window(&app);
             }
             Ok(())
-        });
-        if let Err(error) = result {
+        };
+        if let Err(error) = send() {
             eprintln!("Failed to take a screenshot: {error}");
         }
     });

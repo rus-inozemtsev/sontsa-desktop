@@ -1,12 +1,10 @@
 //! @see https://docs.rs/core-graphics/latest/core_graphics/display/struct.CGDisplay.html
-//! @see https://docs.rs/core-graphics/latest/core_graphics/access/struct.ScreenCaptureAccess.html
 //! @see https://ss64.com/mac/screencapture.html
 
 use std::{error::Error, process::Command};
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use core_graphics::{
-    access::ScreenCaptureAccess,
     display::CGDisplay,
     event::CGEvent,
     event_source::{CGEventSource, CGEventSourceStateID},
@@ -47,15 +45,9 @@ pub static MODES: [Mode; 3] = [
 
 /// Runs the system capture tool and reads its result.
 ///
-/// - requests the screen recording permission if it is not granted
 /// - captures into a temporary PNG file with the given arguments
 /// - returns the image as a data URL, or nothing if no image was captured
-fn capture(args: &[&str]) -> Result<Option<String>, Box<dyn Error>> {
-    let access = ScreenCaptureAccess;
-    if !access.preflight() && !access.request() {
-        return Err("the screen recording permission is not granted".into());
-    }
-
+pub fn capture(args: &[&str]) -> Result<Option<String>, Box<dyn Error>> {
     let file = tempfile::Builder::new()
         .prefix("screenshot-")
         .suffix(".png")

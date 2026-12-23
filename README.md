@@ -102,6 +102,13 @@ The app checks the latest GitHub release at the start and at a regular interval.
 - Press the crop button to crop the selected image, or the top one if no image is selected: draw a frame, drag it from the inside to move it or drag its corners to resize it, then press `Enter` to apply or `Esc` to cancel
 - Press the crop button again and then **Reset** to restore the whole image
 
+## Screen Recording Permission
+
+macOS allows screenshots only after you give Sontsa the screen recording permission. If there is no permission, Sontsa shows a window instead of taking a screenshot:
+
+- **Continue** deletes the old decision about Sontsa and opens the system permission window. The old decision stops working if it was made for a version with another signature
+- After the request, the same window offers to restart Sontsa, because macOS applies the permission at the next start
+
 ## Zoom and Move
 
 New shapes and texts have the same size on the screen at any zoom. A saved, copied or shared picture keeps the full resolution of its images.
