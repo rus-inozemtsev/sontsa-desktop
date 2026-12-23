@@ -12,11 +12,14 @@ import { confirm } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { IS_MAC } from "@/platform";
 
+/** Address of the site. */
+const SITE_URL = "https://sontsa.plotno.by";
+
 /** Address of the API method that stores pictures. */
-const UPLOAD_URL = "https://sontsa-api.plotno.by/files";
+const UPLOAD_URL = `${SITE_URL}/api/files`;
 
 /** Address of the site page that shows a shared picture. */
-const VIEW_URL = "https://sontsa.plotno.by/view";
+const VIEW_URL = `${SITE_URL}/view`;
 
 /** Time limit of an upload, in milliseconds. */
 const UPLOAD_TIMEOUT = 60 * 1000;
