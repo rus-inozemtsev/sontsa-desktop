@@ -11,7 +11,8 @@
     "preversion": "gh auth status && ls ~/.tauri/sontsa-desktop.env",
     "version": "bun --env-file=$HOME/.tauri/sontsa-desktop.env tauri build && bun --env-file=$HOME/.tauri/sontsa-desktop.env scripts/release-files.ts",
     "postversion": "git push --follow-tags && gh release create v$npm_package_version src-tauri/target/release/upload/* --repo rus-inozemtsev/sontsa-desktop --verify-tag --generate-notes",
-    "release": "bun pm version"
+    "release": "bun pm version",
+    "prepare": "bun --bun husky"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -36,6 +37,7 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "bun-plugin-tailwind": "^0.1.2",
+    "husky": "9.1.7",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3"
   }
