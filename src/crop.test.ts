@@ -5,7 +5,9 @@ import { describe, expect, test } from "bun:test";
 import {
   clampPoint,
   cropImage,
+  getFrame,
   getUncropped,
+  growFrame,
   isFrameMovable,
   moveFrame,
 } from "@/crop";
@@ -87,5 +89,16 @@ describe("crop frame", () => {
     const { start, end } = image;
     expect(isFrameMovable(image, { ...frame, start, end }, 1)).toBe(false);
     expect(isFrameMovable(image, frame, 1)).toBe(true);
+  });
+});
+
+describe("growFrame", () => {
+  test("keeps the frame inside the image", () => {
+    const whole = getFrame(image);
+    expect(growFrame(image, whole, 500, 500)).toEqual(whole);
+    const { width, height } = getBox(growFrame(image, whole, -30, -10));
+    const box = getBox(whole);
+    expect(width).toBeCloseTo(box.width - 30);
+    expect(height).toBeCloseTo(box.height - 10);
   });
 });

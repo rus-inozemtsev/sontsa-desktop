@@ -1,10 +1,12 @@
 /**
  * @see https://react.dev/reference/react-dom/components/textarea
+ * @see https://react.dev/reference/react/useEffect
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/focus
  * @see https://react.dev/reference/react-dom/components/common#handling-focus-events
  * @see https://ui.shadcn.com/docs/components/button
  * @see https://lucide.dev/guide/packages/lucide-react
  */
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { ArrowUp, LoaderCircle, SquarePen } from "lucide-react";
 import type { CanvasActions } from "@/canvasTools";
 import type { CanvasUpdate } from "@/chat";
@@ -12,6 +14,7 @@ import { ChatAnswer } from "@/ChatAnswer";
 import { ChatInstallHint } from "@/ChatInstallHint";
 import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
+import { isCommandHeld } from "@/platform";
 import type { Shape } from "@/shapes";
 import { useChat } from "@/useChat";
 import { getHistoryAction } from "@/useHistory";
@@ -29,13 +32,38 @@ type ChatPanelProps = {
  * - if the user is not signed in — shows a button that starts the sign-in
  * - sends the canvas with a message if it has changed since the last sent picture
  * - sends the message with Enter and shows the answer while it is being written
+ * - Command or Control with J — moves the focus to the message, or to the sign-in button
+ * - Escape — returns the focus to the canvas
  * - keeps the keyboard events away from the shortcuts of the editor, except for undo and redo
  */
 export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
   const chat = useChat(actions);
+  const panelRef = useRef<HTMLElement>(null);
   const [text, setText] = useState("");
   const [sentShapes, setSentShapes] = useState<Shape[] | null>(null);
   const [isPreparing, setIsPreparing] = useState(false);
+
+  useEffect(() => {
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      const panel = panelRef.current;
+      if (
+        !panel ||
+        event.code !== "KeyJ" ||
+        !isCommandHeld(event) ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      event.preventDefault();
+      const control =
+        panel.querySelector("textarea") ??
+        panel.querySelector<HTMLElement>("button:enabled");
+      control?.focus();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   if (chat.access === "unknown") {
     return null;
@@ -109,9 +137,13 @@ export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
 
   return (
     <aside
+      ref={panelRef}
       aria-label="Chat"
       className="flex w-80 shrink-0 flex-col border-l text-sm"
       onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+          (document.activeElement as HTMLElement | null)?.blur();
+        }
         if (!getHistoryAction(event)) {
           event.stopPropagation();
         }

@@ -26,6 +26,7 @@ import {
   cropImage,
   getFrame,
   getUncropped,
+  growFrame,
   moveFrame,
 } from "@/crop";
 import { CropBar } from "@/CropBar";
@@ -50,6 +51,7 @@ import { Toolbar } from "@/Toolbar";
 import { Button } from "@/components/ui/button";
 import { useHistory } from "@/useHistory";
 import { useImageInput } from "@/useImageInput";
+import { type ArrowPress, useObjectKeys } from "@/useObjectKeys";
 import { useView } from "@/useView";
 import { fitView, isFitting, toScene, type View } from "@/view";
 import {
@@ -58,9 +60,11 @@ import {
   getBounds,
   getBox,
   getCorners,
+  getDefaultCorners,
   getFontSize,
   getPosition,
   getStrokeGeometry,
+  growShape,
   type Handle,
   isTooSmall,
   measureText,
@@ -80,6 +84,12 @@ const LAYER_DIRECTIONS: Record<string, number> = {
   BracketLeft: -1,
   BracketRight: 1,
 };
+
+/** Distances on the screen by which an arrow key moves or resizes an object, without and with Shift. */
+const NUDGE_STEP = { normal: 1, fast: 10 };
+
+/** Distances by which an arrow key moves the canvas, without and with Shift. */
+const PAN_STEP = { normal: 50, fast: 250 };
 
 /** Number of the last picture for the chat, its frame and the shapes before the last changes of the chat. */
 type ChatMoves = {
@@ -106,6 +116,7 @@ type Drag =
  * - draws a new shape with the active tool
  * - moves, resizes, recolors and deletes the selected shape and changes its layer
  * - selects the whole scene and copies it with the keyboard
+ * - selects, moves and resizes shapes and adds new ones with the keyboard
  * - edits an existing text
  * - crops an image
  * - moves and scales the visible part of the scene
@@ -128,6 +139,7 @@ export function Editor() {
   const chatTurnRef = useRef<number | null>(null);
   const [shapes, setShapes] = useState<Shape[]>([]);
   const [isDragging, setIsDragging] = useState(false);
+  const [isNudging, setIsNudging] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   /** Shapes at the moment when the whole scene was selected. */
   const [selectedScene, setSelectedScene] = useState<Shape[] | null>(null);
@@ -135,10 +147,8 @@ export function Editor() {
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [textDraft, setTextDraft] = useState<TextDraft | null>(null);
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null);
-  const { view, setView, isSpaceHeld, toCanvas, showActualSize } = useView(
-    canvasRef,
-    () => (shapes.length > 0 ? getBounds(shapes) : null),
-  );
+  const { view, setView, isSpaceHeld, toCanvas, getCenter, showActualSize } =
+    useView(canvasRef, () => (shapes.length > 0 ? getBounds(shapes) : null));
 
   /** Tells whether the pointer selects shapes. */
   const isSelecting = tool === "select" && !cropDraft;
@@ -204,10 +214,7 @@ export function Editor() {
     const width = source.width / pixelScale;
     const height = source.height / pixelScale;
     const canvas = canvasRef.current!.getBoundingClientRect();
-    const center = toScene(view, {
-      x: canvas.width / 2,
-      y: canvas.height / 2,
-    });
+    const center = toScene(view, getCenter());
     const box = {
       x: center.x - width / 2,
       y: center.y - height / 2,
@@ -240,7 +247,7 @@ export function Editor() {
 
   useHistory(
     shapes,
-    isDragging || textDraft !== null || cropDraft !== null,
+    isDragging || isNudging || textDraft !== null || cropDraft !== null,
     takeChatTurn,
     setShapes,
   );
@@ -533,15 +540,20 @@ export function Editor() {
     });
   }
 
+  /** Opens an empty text field at a point of the scene. */
+  function addText(start: Point) {
+    openTextField({
+      id: ++lastIdRef.current,
+      start,
+      fontSize: FONT_SIZE / view.zoom,
+      text: "",
+    });
+  }
+
   /** Opens an empty text field at the clicked point if the text tool is active. */
   function handleClick(event: MouseEvent) {
     if (tool === "text" && !cropDraft && !isSpaceHeld) {
-      openTextField({
-        id: ++lastIdRef.current,
-        start: getPoint(event),
-        fontSize: FONT_SIZE / view.zoom,
-        text: "",
-      });
+      addText(getPoint(event));
     }
   }
 
@@ -593,6 +605,101 @@ export function Editor() {
     }
     setTextDraft(null);
   }
+
+  /**
+   * Selects the next or the previous shape and activates the selection tool.
+   *
+   * - text or crop in progress — returns false
+   * - no more shapes in this direction — clears the selection and returns false
+   * - otherwise — selects the shape and returns true
+   */
+  function handleStep(offset: number) {
+    if (textDraft || cropDraft) {
+      return false;
+    }
+    const first = offset > 0 ? -1 : shapes.length;
+    const index = selected ? shapes.indexOf(selected) : first;
+    const next = shapes[index + offset];
+    setSelectedScene(null);
+    setSelectedId(next?.id ?? null);
+    if (next) {
+      setTool("select");
+    }
+    return next !== undefined;
+  }
+
+  /**
+   * Handles a press of an arrow key.
+   *
+   * - pointer action or text input in progress — does nothing
+   * - crop in progress — moves or resizes the crop frame
+   * - selected shape — moves or resizes it
+   * - otherwise — moves the visible part of the scene
+   */
+  function handleArrow({ direction, isFast, isResizing }: ArrowPress) {
+    if (dragRef.current || textDraft) {
+      return;
+    }
+    const speed = isFast ? "fast" : "normal";
+    const dx = (direction.x * NUDGE_STEP[speed]) / view.zoom;
+    const dy = (direction.y * NUDGE_STEP[speed]) / view.zoom;
+    if (cropDraft) {
+      const change = isResizing ? growFrame : moveFrame;
+      const { image, frame } = cropDraft;
+      setCropDraft({ image, frame: change(image, frame, dx, dy) });
+    } else if (selected) {
+      setIsNudging(true);
+      const change = isResizing ? growShape : moveShape;
+      changeShape(selected.id, (shape) => change(shape, dx, dy));
+    } else if (!isResizing) {
+      setView((current) => ({
+        ...current,
+        x: current.x - direction.x * PAN_STEP[speed],
+        y: current.y - direction.y * PAN_STEP[speed],
+      }));
+    }
+  }
+
+  /**
+   * Handles a press of the Enter key.
+   *
+   * - text or crop in progress — does nothing
+   * - selected text — edits it
+   * - text tool — opens a text field in the center of the canvas
+   * - tool that draws a shape by two points — adds a shape in the center of the canvas
+   * - activates the selection tool after an object is added
+   */
+  function handleEnter() {
+    if (textDraft || cropDraft) {
+      return;
+    }
+    if (selected?.type === "text") {
+      editText(selected);
+    }
+    if (tool === "select" || tool === "pen") {
+      return;
+    }
+    const center = toScene(view, getCenter());
+    if (tool === "text") {
+      addText(center);
+    } else {
+      addShape({
+        id: ++lastIdRef.current,
+        type: tool,
+        color,
+        strokeWidth: STROKE_WIDTH / view.zoom,
+        ...getDefaultCorners(tool, center, view.zoom),
+      });
+    }
+    setTool("select");
+  }
+
+  useObjectKeys({
+    onStep: handleStep,
+    onArrow: handleArrow,
+    onArrowEnd: () => setIsNudging(false),
+    onEnter: handleEnter,
+  });
 
   /**
    * Returns the content of the scene for the chat.

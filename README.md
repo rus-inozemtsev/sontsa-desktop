@@ -115,12 +115,14 @@ macOS allows screenshots only after you give Sontsa the screen recording permiss
 
 New shapes and texts have the same size on the screen at any zoom. A saved, copied or shared picture keeps the full resolution of its images.
 
-| macOS                      | Windows                           | Action                     |
-| -------------------------- | --------------------------------- | -------------------------- |
-| Pinch or `Cmd` + scroll    | Pinch or `Ctrl` + wheel           | Zooms at the mouse pointer |
-| Scroll or `Space` + drag   | Wheel or `Space` + drag           | Moves the canvas           |
-| `Cmd+0`                    | `Ctrl+0`                          | Shows the whole picture    |
-| `Cmd+1` or the zoom button | `Ctrl+Shift+1` or the zoom button | Shows the actual size      |
+| macOS                      | Windows                           | Action                                 |
+| -------------------------- | --------------------------------- | -------------------------------------- |
+| Pinch or `Cmd` + scroll    | Pinch or `Ctrl` + wheel           | Zooms at the mouse pointer             |
+| Scroll or `Space` + drag   | Wheel or `Space` + drag           | Moves the canvas                       |
+| `Cmd++`, `Cmd+-`           | `Ctrl++`, `Ctrl+-`                | Zooms at the center                    |
+| Arrow keys                 | Arrow keys                        | Move the canvas if nothing is selected |
+| `Cmd+0`                    | `Ctrl+0`                          | Shows the whole picture                |
+| `Cmd+1` or the zoom button | `Ctrl+Shift+1` or the zoom button | Shows the actual size                  |
 
 ## Copy and Share
 
@@ -163,21 +165,36 @@ The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an
 
 Shortcuts inside the app window. Tools and colors are numbered from left to right in the toolbar.
 
-| macOS             | Windows                    | Action                                  |
-| ----------------- | -------------------------- | --------------------------------------- |
-| `Ctrl+<number>`   | `Ctrl+<number>`            | Activates a tool                        |
-| `Option+<number>` | `Alt+<number>`             | Activates a color                       |
-| `Ctrl+8`          | `Ctrl+8`                   | Crops an image                          |
-| `Ctrl+S`          | `Ctrl+S`                   | Saves the picture as a PNG file         |
-| Double `Esc`      | Double `Esc`               | Activates the selection tool            |
-| `Cmd+A`           | `Ctrl+A`                   | Selects the whole canvas                |
-| `Cmd+C`           | `Ctrl+C`                   | Copies the selected canvas as a picture |
-| `Cmd+Z`           | `Ctrl+Z`                   | Undoes the last change of the canvas    |
-| `Shift+Cmd+Z`     | `Ctrl+Shift+Z` or `Ctrl+Y` | Redoes the undone change                |
-| `Cmd+]`           | `Ctrl+]`                   | Moves the selected shape one layer up   |
-| `Cmd+[`           | `Ctrl+[`                   | Moves the selected shape one layer down |
-| `Option+Cmd+]`    | `Ctrl+Alt+]`               | Moves the selected shape to the top     |
-| `Option+Cmd+[`    | `Ctrl+Alt+[`               | Moves the selected shape to the bottom  |
+| macOS             | Windows                    | Action                                                      |
+| ----------------- | -------------------------- | ----------------------------------------------------------- |
+| `Ctrl+<number>`   | `Ctrl+<number>`            | Activates a tool                                            |
+| `Option+<number>` | `Alt+<number>`             | Activates a color                                           |
+| `Ctrl+8`          | `Ctrl+8`                   | Crops an image                                              |
+| `Ctrl+S`          | `Ctrl+S`                   | Saves the picture as a PNG file                             |
+| Double `Esc`      | Double `Esc`               | Activates the selection tool                                |
+| `Cmd+A`           | `Ctrl+A`                   | Selects the whole canvas                                    |
+| `Cmd+C`           | `Ctrl+C`                   | Copies the selected canvas as a picture                     |
+| `Shift+Cmd+L`     | `Ctrl+Shift+L`             | Shares the picture and copies the link                      |
+| `Cmd+J`           | `Ctrl+J`                   | Moves the focus to the chat; `Esc` returns it to the canvas |
+| `Cmd+Z`           | `Ctrl+Z`                   | Undoes the last change of the canvas                        |
+| `Shift+Cmd+Z`     | `Ctrl+Shift+Z` or `Ctrl+Y` | Redoes the undone change                                    |
+| `Cmd+]`           | `Ctrl+]`                   | Moves the selected shape one layer up                       |
+| `Cmd+[`           | `Ctrl+[`                   | Moves the selected shape one layer down                     |
+| `Option+Cmd+]`    | `Ctrl+Alt+]`               | Moves the selected shape to the top                         |
+| `Option+Cmd+[`    | `Ctrl+Alt+[`               | Moves the selected shape to the bottom                      |
+
+Objects of the canvas, on both systems. The arrow keys use `Option` on macOS and `Alt` on Windows.
+
+| Shortcut                | Action                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `Tab`, `Shift+Tab`      | Selects the next or the previous object. After the last one the focus goes to the buttons and the chat             |
+| Arrow keys              | Move the selected object or the crop frame. If nothing is selected, they move the canvas                           |
+| `Option` + arrow keys   | Resize the selected object or the crop frame, or move the tip of an arrow                                          |
+| `Shift` with arrow keys | Makes the step larger                                                                                              |
+| `Enter`                 | Adds a shape or a text in the center of the canvas with the active tool, edits the selected text, applies the crop |
+| `Delete`                | Deletes the selected object                                                                                        |
+
+`Tab` also reaches all buttons, and `Enter` presses the focused one. Press the down arrow key on **Share** to open its menu. Only the pen needs a pointer.
 
 Undo covers all changes of the canvas, also the changes that the chat made: all changes of one answer are undone together. While you type, the same shortcut undoes the text input. It works for the canvas again when the input of the chat is empty. In the chat and in a text field, the shortcuts that select and copy the canvas work with the text. The app does not keep the history after it is closed.
 

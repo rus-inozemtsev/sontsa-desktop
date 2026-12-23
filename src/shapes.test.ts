@@ -8,6 +8,7 @@ import {
   getFontSize,
   getStrokeGeometry,
   getStrokePath,
+  growShape,
   type ImageShape,
   isTooSmall,
   moveLayer,
@@ -46,6 +47,47 @@ describe("getBox", () => {
       width: 100,
       height: 50,
     });
+  });
+});
+
+describe("growShape", () => {
+  test("moves the bottom right corner of a shape drawn to the left and up", () => {
+    const { start, end } = rectangle;
+    const flipped = { ...rectangle, start: end, end: start };
+    expect(getBox(growShape(flipped, 10, -5))).toEqual({
+      x: 10,
+      y: 20,
+      width: 110,
+      height: 45,
+    });
+  });
+
+  test("keeps the ratio of an image in both directions", () => {
+    expect(getBox(growShape(image, 20, 0))).toEqual({
+      x: 0,
+      y: 0,
+      width: 220,
+      height: 110,
+    });
+    expect(getBox(growShape(image, 0, -10))).toEqual({
+      x: 0,
+      y: 0,
+      width: 180,
+      height: 90,
+    });
+  });
+
+  test("does not turn a shape inside out", () => {
+    const { x, y, width, height } = getBox(growShape(rectangle, -500, -500));
+    expect({ x, y }).toEqual({ x: 10, y: 20 });
+    expect(Math.min(width, height)).toBeGreaterThan(0);
+  });
+
+  test("moves only the end of an arrow", () => {
+    const arrow: Shape = { ...rectangle, type: "arrow", strokeWidth: 4 };
+    const { start, end } = growShape(arrow, -200, 3);
+    expect(start).toEqual({ x: 10, y: 20 });
+    expect(end).toEqual({ x: -90, y: 73 });
   });
 });
 

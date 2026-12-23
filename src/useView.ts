@@ -18,6 +18,17 @@ import { DEFAULT_VIEW, fitView, zoomAt } from "@/view";
 /** Change of the zoom exponent per pixel of wheel movement. */
 const WHEEL_ZOOM_SPEED = 0.005;
 
+/** Change of the scale per press of a zoom key. */
+const KEY_ZOOM_FACTOR = 1.25;
+
+/** Keys that change the scale and the direction of the change. */
+const ZOOM_KEYS: Record<string, number> = {
+  Equal: 1,
+  NumpadAdd: 1,
+  Minus: -1,
+  NumpadSubtract: -1,
+};
+
 /** Pinch event of WebKit. */
 type GestureEvent = UIEvent & {
   scale: number;
@@ -30,7 +41,7 @@ type GestureEvent = UIEvent & {
  *
  * - wheel — moves the scene
  * - wheel with the Command or the Control key, and pinch — change the scale at the pointer
- * - keyboard shortcuts — show the whole content or its actual size
+ * - keyboard shortcuts — change the scale at the center, show the whole content or its actual size
  * - tracks whether the Space key is held
  */
 export function useView(
@@ -57,10 +68,16 @@ export function useView(
     );
   }
 
+  /** Returns the center of the canvas in canvas coordinates. */
+  function getCenter(): Point {
+    const { width, height } = canvasRef.current!.getBoundingClientRect();
+    return { x: width / 2, y: height / 2 };
+  }
+
   /** Shows the actual size and keeps the center of the canvas in place. */
   function showActualSize() {
-    const { width, height } = canvasRef.current!.getBoundingClientRect();
-    setView((current) => zoomAt(current, { x: width / 2, y: height / 2 }, 1));
+    const center = getCenter();
+    setView((current) => zoomAt(current, center, 1));
   }
 
   const handleWheel = useEffectEvent((event: WheelEvent) => {
@@ -104,6 +121,13 @@ export function useView(
     if (!isCommandHeld(event) || event.altKey) {
       return;
     }
+    const zoomDirection = ZOOM_KEYS[event.code];
+    if (zoomDirection) {
+      event.preventDefault();
+      const center = getCenter();
+      const factor = KEY_ZOOM_FACTOR ** zoomDirection;
+      setView((current) => zoomAt(current, center, current.zoom * factor));
+    }
     if (event.code === "Digit0" && !event.shiftKey) {
       event.preventDefault();
       showAll();
@@ -144,5 +168,5 @@ export function useView(
     };
   }, [canvasRef]);
 
-  return { view, setView, isSpaceHeld, toCanvas, showActualSize };
+  return { view, setView, isSpaceHeld, toCanvas, getCenter, showActualSize };
 }

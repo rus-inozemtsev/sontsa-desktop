@@ -3,6 +3,7 @@ import {
   type Box,
   getBox,
   getCorners,
+  growShape,
   type ImageShape,
   moveShape,
   type Point,
@@ -82,6 +83,22 @@ export function moveFrame(
     Math.min(right, Math.max(-left, dx)),
     Math.min(bottom, Math.max(-top, dy)),
   );
+}
+
+/** Moves the bottom right corner of a frame and keeps the frame inside the uncropped image. */
+export function growFrame(
+  image: ImageShape,
+  frame: Shape,
+  dx: number,
+  dy: number,
+): Shape {
+  const grown = growShape(frame, dx, dy);
+  const box = getBox(getUncropped(image));
+  return {
+    ...grown,
+    start: clampPoint(grown.start, box),
+    end: clampPoint(grown.end, box),
+  };
 }
 
 /**

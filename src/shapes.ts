@@ -43,6 +43,9 @@ export const STROKE_WIDTH = 4;
 /** Smallest side of a new shape on the screen. */
 const MIN_SIZE = 4;
 
+/** Size on the screen of a shape that is added with the keyboard. */
+const DEFAULT_SIZE: Size = { width: 160, height: 100 };
+
 /** Length of the lines that form an arrowhead relative to the outline width. */
 const ARROWHEAD_RATIO = 4.5;
 
@@ -235,6 +238,50 @@ export function resizeShape(
   resized[handle.x].x = x;
   resized[handle.y].y = y;
   return resized;
+}
+
+/**
+ * Changes the size of a shape by an offset.
+ *
+ * - line or arrow — moves the end point
+ * - otherwise — moves the bottom right corner and keeps the smallest side
+ * - if the ratio is locked — changes both sides in proportion
+ */
+export function growShape(shape: Shape, dx: number, dy: number): Shape {
+  const { start, end } = shape;
+  if (isLinear(shape)) {
+    return { ...shape, end: { x: end.x + dx, y: end.y + dy } };
+  }
+  const { x, y, width, height } = getBox(shape);
+  const ratio = getLockedRatio(shape, false);
+  const growX = ratio === null ? dx : dx + dy * ratio;
+  const growY = ratio === null ? dy : dy + dx / ratio;
+  const corner = {
+    x: x + Math.max(Math.min(width, MIN_SIZE), width + growX),
+    y: y + Math.max(Math.min(height, MIN_SIZE), height + growY),
+  };
+  const handle: Handle = {
+    x: start.x <= end.x ? "end" : "start",
+    y: start.y <= end.y ? "end" : "start",
+  };
+  return resizeShape(shape, handle, corner, false);
+}
+
+/** Returns the start and the end of a new shape with the default size around a point. */
+export function getDefaultCorners(
+  type: DrawnType,
+  center: Point,
+  zoom: number,
+) {
+  const width = DEFAULT_SIZE.width / zoom;
+  const height =
+    type === "line" || type === "arrow" ? 0 : DEFAULT_SIZE.height / zoom;
+  return getCorners({
+    x: center.x - width / 2,
+    y: center.y - height / 2,
+    width,
+    height,
+  });
 }
 
 /**

@@ -2,12 +2,13 @@
  * @see https://react.dev/reference/react/useEffect
  * @see https://lucide.dev/guide/packages/lucide-react
  */
-import { useEffect, useState } from "react";
+import { type Ref, useEffect, useState } from "react";
 import { Share2 } from "lucide-react";
 import { ActionButton } from "@/ActionButton";
 import { getInstalledApps, type ShareApp } from "@/share";
 
 type ShareButtonProps = {
+  ref: Ref<HTMLButtonElement>;
   disabled: boolean;
   onShare: (app?: ShareApp) => Promise<void>;
 };
@@ -19,7 +20,7 @@ type ShareButtonProps = {
  * - on press — copies the link to the picture
  * - if there are apps — shows a menu that copies the link or passes the picture to an app
  */
-export function ShareButton({ disabled, onShare }: ShareButtonProps) {
+export function ShareButton({ ref, disabled, onShare }: ShareButtonProps) {
   const [apps, setApps] = useState<ShareApp[]>([]);
 
   useEffect(() => {
@@ -36,6 +37,7 @@ export function ShareButton({ disabled, onShare }: ShareButtonProps) {
   }));
   return (
     <ActionButton
+      ref={ref}
       caption="Share"
       label="Upload the picture and copy the link"
       Icon={Share2}

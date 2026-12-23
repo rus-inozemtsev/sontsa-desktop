@@ -23,7 +23,7 @@ import {
 import { ActionButton } from "@/ActionButton";
 import { COLORS } from "@/colors";
 import { Button } from "@/components/ui/button";
-import { IS_MAC } from "@/platform";
+import { IS_MAC, isCommandHeld } from "@/platform";
 import type { ShareApp } from "@/share";
 import { ShareButton } from "@/ShareButton";
 import { WithCaption } from "@/WithCaption";
@@ -76,7 +76,7 @@ type ToolbarProps = {
  * - shows a button that crops an image
  * - shows a button for each color and highlights the active one
  * - keeps the focus in the text field when a color is pressed with the mouse
- * - activates tools and colors, crops an image and saves the picture with keyboard shortcuts
+ * - activates tools and colors, crops an image, saves and shares the picture with keyboard shortcuts
  */
 export function Toolbar({
   copyButtonRef,
@@ -93,6 +93,7 @@ export function Toolbar({
   onShare,
 }: ToolbarProps) {
   const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const shareButtonRef = useRef<HTMLButtonElement>(null);
   const cropButtonRef = useRef<HTMLButtonElement>(null);
   const lastEscapeRef = useRef(-Infinity);
 
@@ -100,6 +101,7 @@ export function Toolbar({
    * Performs the action that matches the pressed shortcut.
    *
    * - double Escape — activates the selection tool
+   * - Command or Control with Shift+L — finishes the text input and presses the share button
    * - Control+S — finishes the text input and presses the save button
    * - reads the position from the digit key
    * - Control — finishes the text input and activates the tool or presses the crop button
@@ -114,6 +116,19 @@ export function Toolbar({
         onToolChange("select");
       }
       lastEscapeRef.current = event.timeStamp;
+      return;
+    }
+    if (
+      event.code === "KeyL" &&
+      isCommandHeld(event) &&
+      event.shiftKey &&
+      !event.altKey
+    ) {
+      event.preventDefault();
+      if (!event.repeat) {
+        finishTextInput();
+        shareButtonRef.current?.click();
+      }
       return;
     }
     if (event.metaKey || event.shiftKey || event.ctrlKey === event.altKey) {
@@ -185,7 +200,11 @@ export function Toolbar({
           disabled={!canExport}
           action={{ doneCaption: "Copied", run: onCopy }}
         />
-        <ShareButton disabled={!canExport} onShare={onShare} />
+        <ShareButton
+          ref={shareButtonRef}
+          disabled={!canExport}
+          onShare={onShare}
+        />
       </div>
       {TOOLS.map(({ tool, label, Icon }, index) => (
         <WithCaption key={tool} caption={`${TOOL_MODIFIER}${index + 1}`}>
