@@ -4,7 +4,7 @@
  */
 import { useEffect, useEffectEvent, useRef } from "react";
 import { type History, record, redo, undo } from "@/history";
-import { IS_MAC } from "@/platform";
+import { IS_MAC, isCommandHeld } from "@/platform";
 import type { Shape } from "@/shapes";
 
 /**
@@ -19,10 +19,7 @@ export function getHistoryAction(
     "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey"
   >,
 ) {
-  const isModified = IS_MAC
-    ? event.metaKey && !event.ctrlKey
-    : event.ctrlKey && !event.metaKey;
-  if (!isModified || event.altKey) {
+  if (!isCommandHeld(event) || event.altKey) {
     return null;
   }
   if (event.code === "KeyZ") {

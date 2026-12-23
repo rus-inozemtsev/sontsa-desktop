@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { IS_MAC } from "@/platform";
+import { IS_MAC, isCommandHeld } from "@/platform";
 import type { Box, Point } from "@/shapes";
 import { DEFAULT_VIEW, fitView, zoomAt } from "@/view";
 
@@ -101,10 +101,7 @@ export function useView(
       setIsSpaceHeld(true);
       return;
     }
-    const isZoomKey = IS_MAC
-      ? event.metaKey && !event.ctrlKey
-      : event.ctrlKey && !event.metaKey;
-    if (!isZoomKey || event.altKey) {
+    if (!isCommandHeld(event) || event.altKey) {
       return;
     }
     if (event.code === "Digit0" && !event.shiftKey) {
