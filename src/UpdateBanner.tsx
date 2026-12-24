@@ -17,8 +17,14 @@ import { showError } from "@/error";
 import { isCommandHeld } from "@/platform";
 import { UPDATE_KEYS } from "@/shortcuts";
 
-/** Time between two checks for a new version, in milliseconds. */
-const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
+/** Shortest time between two successful checks for a new version, in milliseconds. */
+const CHECK_INTERVAL = 60 * 60 * 1000;
+
+/** Time between two comparisons of the clock with the last check, in milliseconds. */
+const TICK_INTERVAL = 5 * 60 * 1000;
+
+/** Time during which a postponed message stays hidden, in milliseconds. */
+const POSTPONE_INTERVAL = 24 * 60 * 60 * 1000;
 
 /** Event that asks for a check for a new version. */
 export const UPDATE_CHECK_EVENT = "update-check-requested";
@@ -44,11 +50,15 @@ async function focusNewVersion() {
  * Downloads a new version if there is one.
  *
  * - checks the latest release
+ * - if this version is already downloaded — returns the downloaded update
  * - downloads the update and verifies its signature
  * - returns the update, or nothing if the app is up to date
  */
-async function downloadUpdate() {
+async function downloadUpdate(downloaded: Update | null) {
   const update = await check();
+  if (downloaded && update?.version === downloaded.version) {
+    return downloaded;
+  }
   await update?.download();
   return update;
 }
@@ -57,17 +67,19 @@ async function downloadUpdate() {
  * Renders a message about a downloaded new version.
  *
  * - at the first start of a new version — brings the app to the front
- * - checks for a new version at the start and at a regular interval
+ * - checks for a new version at the start, at a regular interval, after the sleep of the computer and when the window gets the focus
  * - downloads it in the background and shows the message
  * - on a request from the menu bar or from the settings — checks at once and tells if there is no new version
  * - on "Restart" or Command or Control with U — installs the new version and restarts the app
- * - on "Later" — hides the message until the next start
+ * - on "Later" — hides the message for a while or until a newer version
  */
 export function UpdateBanner() {
   const [update, setUpdate] = useState<Update | null>(null);
   const [isHidden, setIsHidden] = useState(false);
   const checkRef = useRef<Promise<Update | null> | null>(null);
   const [isInstalling, setIsInstalling] = useState(false);
+  const checkedAtRef = useRef(-Infinity);
+  const postponedAtRef = useRef(-Infinity);
 
   useEffect(() => {
     if (process.env.NODE_ENV === "production") {
@@ -82,21 +94,36 @@ export function UpdateBanner() {
    *
    * - joins the check that is already running
    * - downloads the new version and shows the message
+   * - stores the time of the check
    * - returns the new version, or nothing if the app is up to date
    */
   async function findUpdate() {
-    if (update) {
-      return update;
-    }
-    checkRef.current ??= downloadUpdate().finally(() => {
+    checkRef.current ??= downloadUpdate(update).finally(() => {
       checkRef.current = null;
     });
     const found = await checkRef.current;
+    checkedAtRef.current = Date.now();
+    if (found?.version !== update?.version) {
+      setIsHidden(false);
+    }
     setUpdate(found);
     return found;
   }
 
-  const handleTimer = useEffectEvent(async () => {
+  /**
+   * Checks for a new version if enough time has passed.
+   *
+   * - shows the postponed message again after its time
+   * - compares the clock with the last check, because timers stop while the computer sleeps
+   */
+  const handleTick = useEffectEvent(async () => {
+    const now = Date.now();
+    if (now - postponedAtRef.current >= POSTPONE_INTERVAL) {
+      setIsHidden(false);
+    }
+    if (isInstalling || now - checkedAtRef.current < CHECK_INTERVAL) {
+      return;
+    }
     try {
       await findUpdate();
     } catch (error) {
@@ -119,9 +146,14 @@ export function UpdateBanner() {
     if (process.env.NODE_ENV !== "production") {
       return;
     }
-    handleTimer();
-    const timer = setInterval(() => handleTimer(), CHECK_INTERVAL);
-    return () => clearInterval(timer);
+    const listener = () => handleTick();
+    listener();
+    const timer = setInterval(listener, TICK_INTERVAL);
+    window.addEventListener("focus", listener);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", listener);
+    };
   }, []);
 
   useEffect(() => {
@@ -174,7 +206,7 @@ export function UpdateBanner() {
   return (
     <div
       role="status"
-      className="fixed bottom-16 left-4 z-10 flex flex-col gap-3 rounded-panel border bg-background p-4 text-sm shadow-lg"
+      className="fixed bottom-16 left-4 z-10 flex flex-col gap-3 rounded-panel border bg-surface p-4 text-sm shadow-lg"
     >
       <div>
         <p className="font-medium">Version {update.version} is downloaded</p>
@@ -186,7 +218,10 @@ export function UpdateBanner() {
         <Button
           variant="ghost"
           disabled={isInstalling}
-          onClick={() => setIsHidden(true)}
+          onClick={() => {
+            postponedAtRef.current = Date.now();
+            setIsHidden(true);
+          }}
         >
           Later
         </Button>

@@ -95,7 +95,7 @@ If the build fails, no commit or tag is created. Run `git restore package.json` 
 
 ## Updates
 
-The app checks the latest GitHub release at the start and at a regular interval. It downloads a new version in the background and then shows a message with the **Restart** button. The button, or `Cmd+U` on macOS and `Ctrl+U` on Windows, installs the new version and restarts the app. At its first start, a new version comes to the front. The regular check is off in development mode. **Check for Updates…** in the macOS menu bar checks at once.
+The app checks the latest GitHub release at the start, at a regular interval, after the computer wakes up and when the window gets the focus. It downloads a new version in the background and then shows a message with the **Restart** button. **Later** hides the message for a while. The button, or `Cmd+U` on macOS and `Ctrl+U` on Windows, installs the new version and restarts the app. At its first start, a new version comes to the front. The regular check is off in development mode. **Check for Updates…** in the macOS menu bar checks at once.
 
 ## Window
 
@@ -111,6 +111,7 @@ Press `Cmd+,` on macOS or `Ctrl+,` on Windows, use the button at the bottom of t
 
 - the global shortcuts: a new one needs at least two modifier keys and a letter, a digit or the space bar
 - the start of the app at login: on macOS the window stays hidden until you open it
+- the color theme: dark, light or the theme of the system. The app starts with the dark one
 - the version of the app, the link to the documentation on [plotno.by](https://plotno.by/docs/sontsa) and the check for updates
 
 On macOS the documentation also opens from the **Help** menu.
