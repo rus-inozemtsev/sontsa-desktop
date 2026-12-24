@@ -1,12 +1,16 @@
 /**
  * @see https://v2.tauri.app/plugin/updater/
+ * @see https://v2.tauri.app/plugin/dialog/
  * @see https://v2.tauri.app/develop/calling-rust/
+ * @see https://v2.tauri.app/develop/calling-frontend/
  * @see https://react.dev/reference/react/useEffect
  * @see https://bun.sh/docs/bundler/html-static
  */
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { message } from "@tauri-apps/plugin-dialog";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
@@ -15,6 +19,9 @@ import { UPDATE_KEYS } from "@/shortcuts";
 
 /** Time between two checks for a new version, in milliseconds. */
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
+
+/** Event that asks for a check for a new version. */
+const UPDATE_CHECK_EVENT = "update-check-requested";
 
 /** Key of the stored version that was started last. */
 const VERSION_KEY = "version";
@@ -52,12 +59,14 @@ async function downloadUpdate() {
  * - at the first start of a new version — brings the app to the front
  * - checks for a new version at the start and at a regular interval
  * - downloads it in the background and shows the message
+ * - on "Check for Updates" in the menu bar — checks at once and tells if there is no new version
  * - on "Restart" or Command or Control with U — installs the new version and restarts the app
  * - on "Later" — hides the message until the next start
  */
 export function UpdateBanner() {
   const [update, setUpdate] = useState<Update | null>(null);
   const [isHidden, setIsHidden] = useState(false);
+  const checkRef = useRef<Promise<Update | null> | null>(null);
   const [isInstalling, setIsInstalling] = useState(false);
 
   useEffect(() => {
@@ -68,28 +77,59 @@ export function UpdateBanner() {
     }
   }, []);
 
+  /**
+   * Looks for a new version.
+   *
+   * - joins the check that is already running
+   * - downloads the new version and shows the message
+   * - returns the new version, or nothing if the app is up to date
+   */
+  async function findUpdate() {
+    if (update) {
+      return update;
+    }
+    checkRef.current ??= downloadUpdate().finally(() => {
+      checkRef.current = null;
+    });
+    const found = await checkRef.current;
+    setUpdate(found);
+    return found;
+  }
+
+  const handleTimer = useEffectEvent(async () => {
+    try {
+      await findUpdate();
+    } catch (error) {
+      console.error("Failed to download the update:", error);
+    }
+  });
+
+  const handleRequest = useEffectEvent(async () => {
+    setIsHidden(false);
+    try {
+      if (!(await findUpdate())) {
+        await message("You have the latest version.", { title: "Sontsa" });
+      }
+    } catch (error) {
+      await showError(error, "Failed to check for updates");
+    }
+  });
+
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production" || update) {
+    if (process.env.NODE_ENV !== "production") {
       return;
     }
-    let isChecking = false;
-    async function run() {
-      if (isChecking) {
-        return;
-      }
-      isChecking = true;
-      try {
-        setUpdate(await downloadUpdate());
-      } catch (error) {
-        console.error("Failed to download the update:", error);
-      } finally {
-        isChecking = false;
-      }
-    }
-    run();
-    const timer = setInterval(run, CHECK_INTERVAL);
+    handleTimer();
+    const timer = setInterval(() => handleTimer(), CHECK_INTERVAL);
     return () => clearInterval(timer);
-  }, [update]);
+  }, []);
+
+  useEffect(() => {
+    const unlisten = listen(UPDATE_CHECK_EVENT, () => handleRequest());
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
 
   /** Installs the new version and restarts the app. */
   async function handleRestart() {

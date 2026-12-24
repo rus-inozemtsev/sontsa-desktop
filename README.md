@@ -95,7 +95,7 @@ If the build fails, no commit or tag is created. Run `git restore package.json` 
 
 ## Updates
 
-The app checks the latest GitHub release at the start and at a regular interval. It downloads a new version in the background and then shows a message with the **Restart** button. The button, or `Cmd+U` on macOS and `Ctrl+U` on Windows, installs the new version and restarts the app. At its first start, a new version comes to the front. The check is off in development mode.
+The app checks the latest GitHub release at the start and at a regular interval. It downloads a new version in the background and then shows a message with the **Restart** button. The button, or `Cmd+U` on macOS and `Ctrl+U` on Windows, installs the new version and restarts the app. At its first start, a new version comes to the front. The regular check is off in development mode. **Check for Updates…** in the macOS menu bar checks at once.
 
 ## Window
 
@@ -166,7 +166,7 @@ The save button suggests a file name with the local date and time: `sontsa-scree
 
 ## Menu Bar
 
-The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an area, a window or the screen and shows the shortcut of each action. The same menu shows the window and quits the app (macOS only).
+The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an area, a window or the screen and shows the shortcut of each action. The same menu shows the window, checks for updates and quits the app (macOS only).
 
 ## Keyboard Shortcuts
 
