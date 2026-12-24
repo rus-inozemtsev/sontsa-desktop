@@ -48,7 +48,7 @@ strip = true
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 base64 = "0.23"
 getrandom = "0.4"
-keyring = { version = "3", features = ["apple-native", "windows-native"] }
+keyring = "4"
 plotno-updater = { git = "https://github.com/rus-inozemtsev/plotno-updater", tag = "v0.1.0" }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-autostart = "2"

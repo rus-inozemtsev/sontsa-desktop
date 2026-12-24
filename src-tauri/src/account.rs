@@ -5,7 +5,7 @@
 //! @see https://www.rfc-editor.org/rfc/rfc8707
 //! @see https://better-auth.com/docs/plugins/oauth-provider
 //! @see https://openid.net/specs/openid-connect-core-1_0.html#UserInfo
-//! @see https://docs.rs/keyring/3/keyring/struct.Entry.html
+//! @see https://docs.rs/keyring/4/keyring/v1/struct.Entry.html
 //! @see https://docs.rs/ureq/latest/ureq/struct.Agent.html
 
 use std::{
