@@ -8,7 +8,7 @@
     "dev": "bun scripts/dev.ts",
     "build": "bun check && bun scripts/build.ts",
     "tauri": "tauri",
-    "preversion": "gh auth status && ls ../sontsa-extension/package.json ../sontsa/web/package.json && test -z \"$(git -C ../sontsa status --porcelain)\" && test \"$(git -C ../sontsa branch --show-current)\" = main && ls ~/.tauri/sontsa-desktop.env",
+    "preversion": "gh auth status && ls ../sontsa-extension/package.json ../sontsa/web/package.json && test -z \"$(git -C ../sontsa status --porcelain)\" && test \"$(git -C ../sontsa branch --show-current)\" = main && test \"$(git -C ../sontsa rev-parse HEAD)\" = \"$(git -C ../sontsa ls-remote origin refs/heads/main | cut -f1)\" && ls ~/.tauri/sontsa-desktop.env",
     "version": "bun --env-file=$HOME/.tauri/sontsa-desktop.env run --cwd ../sontsa-extension build:safari && bun --env-file=$HOME/.tauri/sontsa-desktop.env tauri build && bun --env-file=$HOME/.tauri/sontsa-desktop.env scripts/release-files.ts",
     "postversion": "git push --follow-tags && gh release create v$npm_package_version src-tauri/target/release/upload/* --repo rus-inozemtsev/sontsa-desktop --verify-tag --generate-notes",
     "release": "bun pm version",
@@ -18,6 +18,6 @@
     "@tauri-apps/cli": "^2",
     "@types/bun": "^1.5.0",
     "husky": "9.1.7",
-    "typescript": "~6.0.3"
+    "typescript": "^7.1.2"
   }
 }
