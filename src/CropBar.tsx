@@ -47,7 +47,7 @@ export function CropBar({ onReset, onCancel, onApply }: CropBarProps) {
       ref={barRef}
       role="group"
       aria-label="Crop"
-      className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-panel border bg-background p-2 shadow-lg"
+      className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-panel border bg-surface p-2 shadow-lg"
     >
       <Button variant="ghost" onClick={onReset}>
         Reset

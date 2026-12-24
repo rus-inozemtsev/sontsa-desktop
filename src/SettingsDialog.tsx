@@ -8,6 +8,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { setTheme, THEMES, useTheme } from "@/appearance";
 import { showError } from "@/error";
 import { setLaunchAtLogin, setShortcut, useSettings } from "@/settings";
 import { ShortcutField } from "@/ShortcutField";
@@ -26,12 +27,14 @@ const SETTINGS_EVENT = "settings-requested";
  *
  * - opens the settings also on a request from the menu bar
  * - changes the global shortcuts and shows the error if the keys are not available
+ * - changes the color theme
  * - turns the launch at login on or off
  * - shows the version, opens the documentation and checks for updates
  */
 export function SettingsDialog() {
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState("");
+  const activeTheme = useTheme();
   const { shortcuts, isLaunchedAtLogin, version } = useSettings();
 
   useEffect(() => {
@@ -88,6 +91,22 @@ export function SettingsDialog() {
               {error}
             </p>
           )}
+        </section>
+        <section className="flex items-center gap-3">
+          <h3 className="mr-auto font-semibold">Theme</h3>
+          <div role="group" aria-label="Theme" className="flex gap-1">
+            {THEMES.map(({ theme, label }) => (
+              <Button
+                key={theme}
+                variant={theme === activeTheme ? "active" : "ghost"}
+                size="sm"
+                aria-pressed={theme === activeTheme}
+                onClick={() => setTheme(theme)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
         </section>
         <label className="flex items-center gap-2">
           <input

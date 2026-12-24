@@ -64,14 +64,14 @@ export function WindowDialog({
         }
       />
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-20 bg-black/30" />
+        <Dialog.Backdrop className="fixed inset-0 z-20 bg-black/50" />
         <Dialog.Popup
           onKeyDown={(event) => {
             if (event.key !== "Escape") {
               event.stopPropagation();
             }
           }}
-          className="fixed top-1/2 left-1/2 z-20 flex max-h-11/12 w-11/12 max-w-dialog-wide -translate-x-1/2 -translate-y-1/2 flex-col gap-6 overflow-y-auto rounded-panel border bg-background p-6 shadow-lg outline-none"
+          className="fixed top-1/2 left-1/2 z-20 flex max-h-11/12 w-11/12 max-w-dialog-wide -translate-x-1/2 -translate-y-1/2 flex-col gap-6 overflow-y-auto rounded-panel border bg-surface p-6 shadow-lg outline-none"
         >
           <div className="flex items-center justify-between gap-4">
             <Dialog.Title className="text-xl font-semibold tracking-tight">

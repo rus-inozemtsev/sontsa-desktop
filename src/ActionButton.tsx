@@ -116,7 +116,7 @@ export function ActionButton({
       />
       <Menu.Portal>
         <Menu.Positioner sideOffset={4} align="end" className="z-10">
-          <Menu.Popup className="rounded-panel border bg-background p-1 text-sm shadow-lg outline-none">
+          <Menu.Popup className="rounded-panel border bg-surface p-1 text-sm shadow-lg outline-none">
             {menu.map((item) => (
               <Menu.Item
                 key={item.name}

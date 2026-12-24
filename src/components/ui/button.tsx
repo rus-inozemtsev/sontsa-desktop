@@ -14,7 +14,9 @@ const buttonVariants = cva(
         default:
           "bg-foreground font-semibold text-background hover:bg-foreground/80",
         ghost: "hover:bg-hover aria-expanded:bg-hover",
-        outline: "border border-line bg-background hover:bg-hover",
+        active: "bg-brand text-white",
+        outline:
+          "border border-line bg-surface hover:border-field aria-expanded:border-field",
       },
       size: {
         default: "h-control px-3.5",

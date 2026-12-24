@@ -220,7 +220,7 @@ export function Toolbar({
           {TOOLS.map(({ tool, label, Icon }, index) => (
             <WithCaption key={tool} caption={`${TOOL_MODIFIER}${index + 1}`}>
               <Button
-                variant={isActive(tool) ? "default" : "ghost"}
+                variant={isActive(tool) ? "active" : "ghost"}
                 size="icon"
                 title={label}
                 aria-label={label}
@@ -234,7 +234,7 @@ export function Toolbar({
           <WithCaption caption={`${TOOL_MODIFIER}${TOOLS.length + 1}`}>
             <Button
               ref={cropButtonRef}
-              variant={isCropping ? "default" : "ghost"}
+              variant={isCropping ? "active" : "ghost"}
               size="icon"
               title="Crop the image"
               aria-label="Crop the image"

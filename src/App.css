@@ -18,6 +18,15 @@
 
 @theme inline {
   --font-canvas: "Manrope Variable", sans-serif;
+  --color-canvas: var(--canvas);
+}
+
+:root {
+  --canvas: var(--color-neutral-100);
+}
+
+:root[data-theme="app-dark"] {
+  --canvas: var(--color-neutral-900);
 }
 
 @layer base {
