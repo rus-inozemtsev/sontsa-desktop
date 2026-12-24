@@ -253,4 +253,4 @@ Undo covers all changes of the canvas, also the changes that the chat made: all 
 
 ## License
 
-[PolyForm Strict License 1.0.0](LICENSE).
+[PolyForm Strict License 1.0.0](LICENSE) with [additional permissions](ADDITIONAL-PERMISSIONS.md).
