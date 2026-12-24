@@ -95,7 +95,15 @@ If the build fails, no commit or tag is created. Run `git restore package.json` 
 
 ## Updates
 
-The app checks the latest GitHub release at the start and at a regular interval. It downloads a new version in the background and then shows a message with the **Restart** button, which installs the new version and restarts the app. At its first start, a new version comes to the front. The check is off in development mode.
+The app checks the latest GitHub release at the start and at a regular interval. It downloads a new version in the background and then shows a message with the **Restart** button. The button, or `Cmd+U` on macOS and `Ctrl+U` on Windows, installs the new version and restarts the app. At its first start, a new version comes to the front. The check is off in development mode.
+
+## Window
+
+- The header replaces the system title bar on macOS: drag it to move the window, double-click it to zoom the window. On Windows the system title bar stays
+- Closing the window on macOS hides it and keeps the canvas. Click the icon in the Dock, press `Ctrl+Option+Cmd+Space` or choose **Open Sontsa** in the menu bar to show it again
+- The app remembers the size and the position of the window
+
+The colors and sizes come from `src/plotno.css`, which is shared by all plotno products. Do not change this copy.
 
 ## Images and Texts
 
@@ -158,7 +166,7 @@ The save button suggests a file name with the local date and time: `sontsa-scree
 
 ## Menu Bar
 
-The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an area, a window or the screen and shows the shortcut of each action (macOS only).
+The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an area, a window or the screen and shows the shortcut of each action. The same menu shows the window and quits the app (macOS only).
 
 ## Keyboard Shortcuts
 
@@ -170,6 +178,8 @@ The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an
 | `Ctrl+Option+Cmd+0`     | Takes a screenshot of the screen with the mouse pointer and adds it to the editor as a new layer on top (macOS only)                        |
 | `Ctrl+Option+Cmd+9`     | Lets you click a window, takes a screenshot of it and adds it to the editor as a new layer on top; `Esc` cancels (macOS only)               |
 | `Ctrl+Option+Cmd+8`     | Lets you select an area of the screen, takes a screenshot of it and adds it to the editor as a new layer on top; `Esc` cancels (macOS only) |
+
+Press `?` or the keyboard button at the bottom of the canvas to see the list of shortcuts in the app.
 
 Shortcuts inside the app window. Tools and colors are numbered from left to right in the toolbar.
 
@@ -190,6 +200,8 @@ Shortcuts inside the app window. Tools and colors are numbered from left to righ
 | `Cmd+[`           | `Ctrl+[`                   | Moves the selected shape one layer down                     |
 | `Option+Cmd+]`    | `Ctrl+Alt+]`               | Moves the selected shape to the top                         |
 | `Option+Cmd+[`    | `Ctrl+Alt+[`               | Moves the selected shape to the bottom                      |
+| `?` or `Cmd+/`    | `?` or `Ctrl+/`            | Opens or closes the list of shortcuts                       |
+| `Cmd+U`           | `Ctrl+U`                   | Installs the downloaded update                              |
 
 Objects of the canvas, on both systems. The arrow keys use `Option` on macOS and `Alt` on Windows.
 

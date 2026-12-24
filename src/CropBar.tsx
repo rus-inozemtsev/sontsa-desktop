@@ -47,13 +47,13 @@ export function CropBar({ onReset, onCancel, onApply }: CropBarProps) {
       ref={barRef}
       role="group"
       aria-label="Crop"
-      className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-lg border bg-background p-2 shadow-lg"
+      className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-panel border bg-background p-2 shadow-lg"
     >
       <Button variant="ghost" onClick={onReset}>
         Reset
       </Button>
       <Button variant="ghost" onClick={onCancel}>
-        Cancel <kbd className="font-sans text-muted-foreground">Esc</kbd>
+        Cancel <kbd className="font-sans text-muted">Esc</kbd>
       </Button>
       <Button onClick={onApply}>
         Crop <kbd className="font-sans opacity-70">Enter</kbd>

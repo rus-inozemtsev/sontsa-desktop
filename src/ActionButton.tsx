@@ -9,7 +9,6 @@ import { Menu } from "@base-ui/react/menu";
 import { Check, LoaderCircle, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
-import { WithCaption } from "@/WithCaption";
 
 /** Time during which the button shows the result, in milliseconds. */
 const DONE_DURATION = 2000;
@@ -31,7 +30,7 @@ type ActionButtonProps = {
 };
 
 /**
- * Renders a toolbar button that runs an asynchronous action.
+ * Renders a button that runs an asynchronous action.
  *
  * - runs the action and shows its progress
  * - if the action succeeds — shows the result for a limited time
@@ -85,53 +84,51 @@ export function ActionButton({
     <Button
       ref={ref}
       variant="ghost"
-      size="icon"
+      size="sm"
       title={menu.length > 0 ? undefined : label}
       aria-label={label}
       disabled={disabled || isRunning}
       onClick={() => run(action)}
     >
       {icon}
+      {doneCaption ?? caption}
     </Button>
   );
 
+  if (menu.length === 0) {
+    return button;
+  }
   return (
-    <WithCaption caption={doneCaption ?? caption} className="w-16">
-      {menu.length === 0 ? (
-        button
-      ) : (
-        <Menu.Root
-          modal={false}
-          open={isMenuOpen}
-          onOpenChange={(isOpen, { reason }) => {
-            if (reason !== "trigger-press") {
-              setIsMenuOpen(isOpen);
-            }
-          }}
-        >
-          <Menu.Trigger
-            openOnHover
-            closeDelay={MENU_CLOSE_DELAY}
-            disabled={disabled || isRunning}
-            render={button}
-          />
-          <Menu.Portal>
-            <Menu.Positioner sideOffset={4} className="z-10">
-              <Menu.Popup className="rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-lg outline-none">
-                {menu.map((item) => (
-                  <Menu.Item
-                    key={item.name}
-                    onClick={() => run(item)}
-                    className="cursor-default rounded-md px-3 py-1.5 outline-none select-none data-highlighted:bg-accent"
-                  >
-                    {item.name}
-                  </Menu.Item>
-                ))}
-              </Menu.Popup>
-            </Menu.Positioner>
-          </Menu.Portal>
-        </Menu.Root>
-      )}
-    </WithCaption>
+    <Menu.Root
+      modal={false}
+      open={isMenuOpen}
+      onOpenChange={(isOpen, { reason }) => {
+        if (reason !== "trigger-press") {
+          setIsMenuOpen(isOpen);
+        }
+      }}
+    >
+      <Menu.Trigger
+        openOnHover
+        closeDelay={MENU_CLOSE_DELAY}
+        disabled={disabled || isRunning}
+        render={button}
+      />
+      <Menu.Portal>
+        <Menu.Positioner sideOffset={4} align="end" className="z-10">
+          <Menu.Popup className="rounded-panel border bg-background p-1 text-sm shadow-lg outline-none">
+            {menu.map((item) => (
+              <Menu.Item
+                key={item.name}
+                onClick={() => run(item)}
+                className="cursor-default rounded-md px-3 py-1.5 outline-none select-none data-highlighted:bg-hover"
+              >
+                {item.name}
+              </Menu.Item>
+            ))}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }

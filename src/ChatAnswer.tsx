@@ -15,7 +15,7 @@ import { showError } from "@/error";
  */
 export function ChatAnswer({ text }: { text: string }) {
   return (
-    <div className="flex flex-col gap-2 wrap-anywhere select-text [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-xs [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-2 [&_ul]:list-disc [&_ul]:pl-5">
+    <div className="flex flex-col gap-2 wrap-anywhere select-text [&_code]:rounded [&_code]:bg-hover [&_code]:px-1 [&_code]:font-mono [&_code]:text-xs [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-hover [&_pre]:p-2 [&_ul]:list-disc [&_ul]:pl-5">
       <Markdown
         disallowedElements={["img"]}
         components={{

@@ -26,6 +26,8 @@ import { Button } from "@/components/ui/button";
 import { IS_MAC, isCommandHeld } from "@/platform";
 import type { ShareApp } from "@/share";
 import { ShareButton } from "@/ShareButton";
+import { SAVE_KEYS } from "@/shortcuts";
+import { WindowHeader } from "@/WindowHeader";
 import { WithCaption } from "@/WithCaption";
 import type { Tool } from "@/shapes";
 
@@ -39,7 +41,7 @@ const TOOLS = [
   { tool: "ellipse", label: "Ellipse", Icon: Circle },
 ] as const;
 
-/** Label of the modifier key that activates tools and saves the picture. */
+/** Label of the modifier key that activates tools. */
 const TOOL_MODIFIER = IS_MAC ? "⌃" : "Ctrl+";
 
 /** Label of the modifier key that activates colors. */
@@ -55,7 +57,7 @@ function finishTextInput() {
 
 /** Renders a line between two groups of buttons. */
 function Divider() {
-  return <div aria-hidden="true" className="h-8 w-px bg-border" />;
+  return <div aria-hidden="true" className="h-8 w-px bg-line" />;
 }
 
 type ToolbarProps = {
@@ -74,9 +76,9 @@ type ToolbarProps = {
 };
 
 /**
- * Renders the editor toolbar.
+ * Renders the window header and the drawing toolbar.
  *
- * - shows buttons that save, copy and share the picture
+ * - shows buttons that save, copy and share the picture in the header
  * - shows a button for each tool and highlights the active one unless an image is being cropped
  * - shows a button that crops an image
  * - shows a button for each color and highlights the active one
@@ -181,25 +183,20 @@ export function Toolbar({
   const isActive = (tool: Tool) => tool === activeTool && !isCropping;
 
   return (
-    <div
-      role="toolbar"
-      aria-label="Drawing tools"
-      className="flex shrink-0 items-start justify-center gap-3 border-b px-4 py-2"
-    >
-      <div role="group" aria-label="Picture" className="flex gap-1">
-        <WithCaption caption={`${TOOL_MODIFIER}S`} className="w-16">
-          <Button
-            ref={saveButtonRef}
-            variant="ghost"
-            size="icon"
-            title="Save as PNG"
-            aria-label="Save as PNG"
-            disabled={!canExport}
-            onClick={onSave}
-          >
-            <Save />
-          </Button>
-        </WithCaption>
+    <>
+      <WindowHeader>
+        <Button
+          ref={saveButtonRef}
+          variant="ghost"
+          size="sm"
+          title={`Save as PNG ${SAVE_KEYS}`}
+          aria-label="Save as PNG"
+          disabled={!canExport}
+          onClick={onSave}
+        >
+          <Save />
+          Save
+        </Button>
         <ActionButton
           ref={copyButtonRef}
           caption="Copy"
@@ -213,55 +210,60 @@ export function Toolbar({
           disabled={!canExport}
           onShare={onShare}
         />
-      </div>
-      <Divider />
-      <div role="group" aria-label="Tool" className="flex gap-1">
-        {TOOLS.map(({ tool, label, Icon }, index) => (
-          <WithCaption key={tool} caption={`${TOOL_MODIFIER}${index + 1}`}>
+      </WindowHeader>
+      <div
+        role="toolbar"
+        aria-label="Drawing tools"
+        className="flex shrink-0 items-start justify-center gap-3 border-b px-4 pb-2"
+      >
+        <div role="group" aria-label="Tool" className="flex gap-1">
+          {TOOLS.map(({ tool, label, Icon }, index) => (
+            <WithCaption key={tool} caption={`${TOOL_MODIFIER}${index + 1}`}>
+              <Button
+                variant={isActive(tool) ? "default" : "ghost"}
+                size="icon"
+                title={label}
+                aria-label={label}
+                aria-pressed={isActive(tool)}
+                onClick={() => onToolChange(tool)}
+              >
+                <Icon />
+              </Button>
+            </WithCaption>
+          ))}
+          <WithCaption caption={`${TOOL_MODIFIER}${TOOLS.length + 1}`}>
             <Button
-              variant={isActive(tool) ? "default" : "ghost"}
+              ref={cropButtonRef}
+              variant={isCropping ? "default" : "ghost"}
               size="icon"
-              title={label}
-              aria-label={label}
-              aria-pressed={isActive(tool)}
-              onClick={() => onToolChange(tool)}
+              title="Crop the image"
+              aria-label="Crop the image"
+              aria-pressed={isCropping}
+              disabled={!canCrop}
+              onClick={onCrop}
             >
-              <Icon />
+              <Crop />
             </Button>
           </WithCaption>
-        ))}
-        <WithCaption caption={`${TOOL_MODIFIER}${TOOLS.length + 1}`}>
-          <Button
-            ref={cropButtonRef}
-            variant={isCropping ? "default" : "ghost"}
-            size="icon"
-            title="Crop the image"
-            aria-label="Crop the image"
-            aria-pressed={isCropping}
-            disabled={!canCrop}
-            onClick={onCrop}
-          >
-            <Crop />
-          </Button>
-        </WithCaption>
+        </div>
+        <Divider />
+        <div role="group" aria-label="Color" className="flex gap-1">
+          {COLORS.map(({ value, label }, index) => (
+            <WithCaption key={value} caption={`${COLOR_MODIFIER}${index + 1}`}>
+              <button
+                type="button"
+                title={label}
+                aria-label={label}
+                aria-pressed={value === color}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => onColorChange(value)}
+                className="size-6 rounded-full border border-foreground/25 ring-foreground ring-offset-2 ring-offset-background outline-none focus-visible:ring-2 aria-pressed:ring-2"
+                style={{ backgroundColor: value }}
+              />
+            </WithCaption>
+          ))}
+        </div>
       </div>
-      <Divider />
-      <div role="group" aria-label="Color" className="flex gap-1">
-        {COLORS.map(({ value, label }, index) => (
-          <WithCaption key={value} caption={`${COLOR_MODIFIER}${index + 1}`}>
-            <button
-              type="button"
-              title={label}
-              aria-label={label}
-              aria-pressed={value === color}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onColorChange(value)}
-              className="size-6 rounded-full border border-foreground/25 ring-ring ring-offset-2 ring-offset-background outline-none focus-visible:ring-2 aria-pressed:ring-2 aria-pressed:ring-foreground"
-              style={{ backgroundColor: value }}
-            />
-          </WithCaption>
-        ))}
-      </div>
-    </div>
+    </>
   );
 }

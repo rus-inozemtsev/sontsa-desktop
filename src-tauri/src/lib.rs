@@ -1,6 +1,8 @@
 //! @see https://v2.tauri.app/develop/calling-frontend/
 //! @see https://v2.tauri.app/plugin/global-shortcut/
 //! @see https://v2.tauri.app/plugin/updater/
+//! @see https://v2.tauri.app/plugin/window-state/
+//! @see https://docs.rs/tauri/latest/tauri/enum.RunEvent.html
 //! @see https://docs.rs/tauri/latest/tauri/struct.AppHandle.html#method.restart
 //! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindow.html
 //! @see https://docs.rs/tauri/latest/tauri/process/fn.current_binary.html
@@ -18,17 +20,23 @@ mod screenshot;
 mod tray;
 
 #[cfg(desktop)]
-use tauri::{AppHandle, Manager, PhysicalSize};
+use tauri::{AppHandle, Manager, PhysicalSize, RunEvent};
 #[cfg(desktop)]
 use tauri_plugin_global_shortcut::{
     Builder, Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
 };
+#[cfg(desktop)]
+use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
 
 /// Modifier keys shared by all global shortcuts.
 #[cfg(desktop)]
 const BASE_MODIFIERS: Modifiers = Modifiers::CONTROL
     .union(Modifiers::ALT)
     .union(Modifiers::SUPER);
+
+/// Key of the global shortcut that brings the main window to the front.
+#[cfg(desktop)]
+const WINDOW_KEY: Code = Code::Space;
 
 /// Event that delivers a new screenshot to the editor as a data URL.
 #[cfg(target_os = "macos")]
@@ -50,6 +58,55 @@ fn match_monitor_proportions(app: &AppHandle) -> tauri::Result<()> {
     let PhysicalSize { width, .. } = window.inner_size()?;
     let height = width * monitor.size().height / monitor.size().width;
     window.set_size(PhysicalSize::new(width, height))
+}
+
+/// Places the main window.
+///
+/// - restores the saved size and position
+/// - if nothing is saved — gives the window the proportions of the monitor
+#[cfg(desktop)]
+fn place_main_window(app: &AppHandle) -> tauri::Result<()> {
+    let is_saved = app.path().app_config_dir()?.join(app.filename()).exists();
+    if !is_saved {
+        return match_monitor_proportions(app);
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        window.restore_state(get_saved_state())?;
+    }
+    Ok(())
+}
+
+/// Selects the properties of the window that the app remembers.
+#[cfg(desktop)]
+fn get_saved_state() -> StateFlags {
+    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED
+}
+
+/// Handles the events of the app.
+///
+/// - on macOS — hides a window instead of closing it
+/// - on macOS — shows the main window when the user clicks the app icon in the Dock
+#[cfg(desktop)]
+fn handle_event(app: &AppHandle, event: RunEvent) {
+    #[cfg(target_os = "macos")]
+    match event {
+        RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::CloseRequested { api, .. },
+            ..
+        } => {
+            api.prevent_close();
+            if let Some(window) = app.get_webview_window(&label)
+                && let Err(error) = window.hide()
+            {
+                eprintln!("Failed to hide the window: {error}");
+            }
+        }
+        RunEvent::Reopen { .. } => focus_main_window(app),
+        _ => {}
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, event);
 }
 
 /// Brings the main window to the front.
@@ -187,10 +244,15 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 let app = _app.handle();
-                match_monitor_proportions(app)?;
+                app.plugin(
+                    tauri_plugin_window_state::Builder::new()
+                        .with_state_flags(get_saved_state())
+                        .build(),
+                )?;
+                place_main_window(app)?;
                 app.plugin(Builder::new().build())?;
                 app.plugin(tauri_plugin_updater::Builder::new().build())?;
-                register_shortcut(app, Code::Space, focus_main_window);
+                register_shortcut(app, WINDOW_KEY, focus_main_window);
                 #[cfg(target_os = "macos")]
                 {
                     for mode in &screenshot::MODES {
@@ -201,6 +263,10 @@ pub fn run() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app, _event| {
+            #[cfg(desktop)]
+            handle_event(_app, _event);
+        });
 }

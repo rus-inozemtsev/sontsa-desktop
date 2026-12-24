@@ -7,6 +7,7 @@
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Selection
  */
+import { ShortcutsDialog } from "@/ShortcutsDialog";
 import {
   type MouseEvent,
   type PointerEvent,
@@ -894,7 +895,7 @@ export function Editor() {
       <div className="flex min-h-0 flex-1">
         <div
           ref={canvasRef}
-          className="relative min-w-0 flex-1 overflow-hidden bg-muted dark:bg-background"
+          className="relative min-w-0 flex-1 overflow-hidden bg-hover"
         >
           <svg
             ref={svgRef}
@@ -983,15 +984,18 @@ export function Editor() {
               onApply={() => applyCrop(cropDraft)}
             />
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            title="Show the actual size"
-            className="absolute bottom-4 left-4 tabular-nums dark:bg-background"
-            onClick={showActualSize}
-          >
-            {Math.round(view.zoom * 100)}%
-          </Button>
+          <div className="absolute bottom-4 left-4 flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              title="Show the actual size"
+              className="tabular-nums"
+              onClick={showActualSize}
+            >
+              {Math.round(view.zoom * 100)}%
+            </Button>
+            <ShortcutsDialog />
+          </div>
         </div>
         <ChatPanel
           shapes={shapes}

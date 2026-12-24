@@ -47,7 +47,7 @@ export function ChatInstallHint() {
   }
 
   return (
-    <div className="absolute right-4 bottom-4 flex items-center gap-1 text-sm text-muted-foreground">
+    <div className="absolute right-4 bottom-4 flex items-center gap-1 text-sm text-muted">
       <p>
         <button
           type="button"

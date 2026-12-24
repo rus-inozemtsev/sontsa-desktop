@@ -8,11 +8,12 @@ use tauri::{
     tray::TrayIconBuilder,
 };
 
-use crate::{get_shortcut, screenshot::MODES, send_screenshot};
+use crate::{WINDOW_KEY, focus_main_window, get_shortcut, screenshot::MODES, send_screenshot};
 
 /// Adds the app icon to the system menu bar.
 ///
 /// - creates a menu item with a shortcut label for each way to take a screenshot
+/// - adds the items that open the window and quit the app
 /// - shows the icon with this menu
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let mut menu = MenuBuilder::new(app);
@@ -25,6 +26,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             .build(app)?;
         menu = menu.item(&item);
     }
+    let open = MenuItemBuilder::new("Open Sontsa")
+        .accelerator(get_shortcut(WINDOW_KEY).to_string())
+        .handler(|item: &MenuItem<Wry>, _event| focus_main_window(item.app_handle()))
+        .build(app)?;
+    let menu = menu.separator().item(&open).quit_with_text("Quit Sontsa");
     TrayIconBuilder::new()
         .icon_templated(include_image!("icons/tray.png"))
         .tooltip("Sontsa")

@@ -4,15 +4,17 @@
  * @see https://react.dev/reference/react/useEffect
  * @see https://bun.sh/docs/bundler/html-static
  */
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
+import { isCommandHeld } from "@/platform";
+import { UPDATE_KEYS } from "@/shortcuts";
 
 /** Time between two checks for a new version, in milliseconds. */
-const CHECK_INTERVAL = 60 * 60 * 1000;
+const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 
 /** Key of the stored version that was started last. */
 const VERSION_KEY = "version";
@@ -50,7 +52,7 @@ async function downloadUpdate() {
  * - at the first start of a new version — brings the app to the front
  * - checks for a new version at the start and at a regular interval
  * - downloads it in the background and shows the message
- * - on "Restart" — installs the new version and restarts the app
+ * - on "Restart" or Command or Control with U — installs the new version and restarts the app
  * - on "Later" — hides the message until the next start
  */
 export function UpdateBanner() {
@@ -89,15 +91,14 @@ export function UpdateBanner() {
     return () => clearInterval(timer);
   }, [update]);
 
-  if (!update || isHidden) {
-    return null;
-  }
-
   /** Installs the new version and restarts the app. */
   async function handleRestart() {
+    if (!update || isInstalling) {
+      return;
+    }
     setIsInstalling(true);
     try {
-      await update!.install();
+      await update.install();
       await invoke("restart");
     } catch (error) {
       setIsInstalling(false);
@@ -105,14 +106,39 @@ export function UpdateBanner() {
     }
   }
 
+  const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      event.code !== "KeyU" ||
+      !isCommandHeld(event) ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    if (!event.repeat) {
+      handleRestart();
+    }
+  });
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => handleKeyDown(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
+  if (!update || isHidden) {
+    return null;
+  }
+
   return (
     <div
       role="status"
-      className="fixed bottom-16 left-4 z-10 flex flex-col gap-3 rounded-lg border bg-background p-4 text-sm shadow-lg"
+      className="fixed bottom-16 left-4 z-10 flex flex-col gap-3 rounded-panel border bg-background p-4 text-sm shadow-lg"
     >
       <div>
         <p className="font-medium">Version {update.version} is downloaded</p>
-        <p className="text-muted-foreground">
+        <p className="text-muted">
           Restart to update. Save your picture first.
         </p>
       </div>
@@ -125,7 +151,7 @@ export function UpdateBanner() {
           Later
         </Button>
         <Button disabled={isInstalling} onClick={handleRestart}>
-          Restart
+          Restart <kbd className="font-sans opacity-70">{UPDATE_KEYS}</kbd>
         </Button>
       </div>
     </div>
