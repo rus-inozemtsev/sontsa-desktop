@@ -76,8 +76,9 @@ bun run release patch
 
 Use `minor`, `major` or an exact version instead of `patch` when needed. The command:
 
-- checks that the GitHub CLI is signed in and the release settings exist
+- checks that the GitHub CLI is signed in, and that the release settings and the folder of the extension exist
 - increases the version in `package.json`, which is the version of the app
+- builds the extension for Safari from `../sontsa-extension`
 - builds the app for macOS, signs it and sends the app and the installer to Apple for notarization
 - commits the new version and creates a `v<version>` tag
 - pushes the commit and the tag to GitHub
@@ -117,6 +118,17 @@ Press `Cmd+,` on macOS or `Ctrl+,` on Windows, use the button at the bottom of t
 On macOS the documentation also opens from the **Help** menu.
 
 The changed shortcuts are kept in `shortcuts.json` in the configuration folder of the app.
+
+## Browser Extension
+
+The [extension for Chrome and Safari](https://github.com/rus-inozemtsev/sontsa-extension) captures a whole web page and opens the picture in the app as a new layer (macOS only).
+
+- At its start the app writes its description for Google Chrome, `dev.sontsa.desktop.json` in the folder `NativeMessagingHosts`. Chrome then starts the executable of the app, which receives the picture and opens it in the running app. The code is in `src-tauri/src/native_host.rs`
+- Chrome lets only the extension with the identifier from `native_host.rs` do this
+- The extension for Safari is inside the app. Turn it on in Safari, **Settings → Extensions**
+- The app deletes the file of the picture after it reads it
+
+The release takes the extension for Safari from the folder `sontsa-extension` next to this one.
 
 ## Installation on macOS
 

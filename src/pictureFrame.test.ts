@@ -4,6 +4,7 @@
 import { expect, test } from "bun:test";
 import {
   CLAUDE_LIMITS,
+  EXPORT_LIMITS,
   fromPicture,
   getPictureFrame,
   toPicture,
@@ -30,6 +31,17 @@ test("getPictureFrame keeps the full resolution of an exported screenshot", () =
     bounds: { x: -100, y: 50, width: 1512, height: 982 },
     scale: 2,
   });
+});
+
+test("getPictureFrame keeps the full resolution of a long web page", () => {
+  expect(getPictureFrame([createScreenshot(1280, 20_000)]).scale).toBe(2);
+});
+
+test("getPictureFrame reduces a picture that is too large for a canvas", () => {
+  const { bounds, scale } = getPictureFrame([createScreenshot(4000, 40_000)]);
+  const pixels = bounds.width * bounds.height * scale ** 2;
+  expect(bounds.height * scale).toBeLessThanOrEqual(EXPORT_LIMITS.side);
+  expect(pixels).toBeCloseTo(EXPORT_LIMITS.area, 0);
 });
 
 test("getPictureFrame keeps every picture within the size that Claude does not resize", () => {

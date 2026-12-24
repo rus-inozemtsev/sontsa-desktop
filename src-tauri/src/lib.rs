@@ -16,6 +16,10 @@ mod export;
 mod help;
 #[cfg(target_os = "macos")]
 mod installer;
+#[cfg(target_os = "macos")]
+mod native_host;
+#[cfg(target_os = "macos")]
+mod opened;
 mod scheme;
 #[cfg(target_os = "macos")]
 mod screen_access;
@@ -51,6 +55,7 @@ fn get_saved_state() -> StateFlags {
 ///
 /// - on macOS — hides a window instead of closing it
 /// - on macOS — shows the main window when the user clicks the app icon in the Dock
+/// - on macOS — passes the opened pictures to the editor
 #[cfg(desktop)]
 fn handle_event(app: &AppHandle, event: RunEvent) {
     #[cfg(target_os = "macos")]
@@ -68,6 +73,7 @@ fn handle_event(app: &AppHandle, event: RunEvent) {
             }
         }
         RunEvent::Reopen { .. } => focus_main_window(app),
+        RunEvent::Opened { urls } => opened::receive(app, urls),
         _ => {}
     }
     #[cfg(not(target_os = "macos"))]
@@ -167,6 +173,14 @@ fn activate(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "macos")]
+    if native_host::is_requested() {
+        if let Err(error) = native_host::run() {
+            eprintln!("Failed to answer the browser: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
     let builder = builder.plugin(
@@ -175,7 +189,9 @@ pub fn run() {
             .build(),
     );
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(help::build_menu);
+    let builder = builder
+        .menu(help::build_menu)
+        .manage(opened::OpenedPictures::default());
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -191,6 +207,8 @@ pub fn run() {
             chat::stop_chat,
             clipboard::copy_png,
             export::save_png,
+            #[cfg(target_os = "macos")]
+            opened::take_opened_pictures,
             restart,
             scheme::is_scheme_supported,
             scheme::open_app,
@@ -216,6 +234,10 @@ pub fn run() {
                     Some(vec![settings::LOGIN_ARGUMENT]),
                 ))?;
                 settings::start(app);
+                #[cfg(target_os = "macos")]
+                if let Err(error) = native_host::register() {
+                    eprintln!("Failed to register the app in Chrome: {error}");
+                }
                 #[cfg(target_os = "macos")]
                 tray::create(app)?;
                 if !settings::is_hidden_start(app) {

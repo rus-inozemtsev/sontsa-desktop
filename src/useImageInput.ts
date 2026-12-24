@@ -6,16 +6,22 @@
  * @see https://v2.tauri.app/reference/config/#dragdropenabled
  */
 import { useEffect, useEffectEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { showError } from "@/error";
+import { IS_MAC } from "@/platform";
 
 /** Event that delivers a new screenshot as a data URL. */
 const SCREENSHOT_EVENT = "screenshot-captured";
+
+/** Event that tells that another program opened pictures in the app. */
+const OPENED_EVENT = "pictures-opened";
 
 /**
  * Receives new images for the scene.
  *
  * - listens to screenshots, pasted and dropped files
+ * - on macOS — takes the pictures that other programs opened, also before the start of the editor
  * - passes the address of each image to the callback
  * - if the image cannot be added — shows a message
  */
@@ -32,6 +38,27 @@ export function useImageInput(onImage: (url: string) => Promise<void>) {
     const unlisten = listen<string>(SCREENSHOT_EVENT, ({ payload }) =>
       handleImage(payload),
     );
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
+
+  const takeOpenedPictures = useEffectEvent(async () => {
+    try {
+      for (const url of await invoke<string[]>("take_opened_pictures")) {
+        await handleImage(url);
+      }
+    } catch (error) {
+      await showError(error, "Failed to open the picture");
+    }
+  });
+
+  useEffect(() => {
+    if (!IS_MAC) {
+      return;
+    }
+    const unlisten = listen(OPENED_EVENT, () => takeOpenedPictures());
+    unlisten.then(() => takeOpenedPictures());
     return () => {
       unlisten.then((stop) => stop());
     };

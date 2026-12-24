@@ -41,7 +41,11 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "entitlements": "./Entitlements.plist",
+      "files": {
+        "PlugIns/SontsaExtension.appex": "../../sontsa-extension/dist/SontsaExtension.appex"
+      }
     }
   },
   "plugins": {

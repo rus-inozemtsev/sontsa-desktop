@@ -48,6 +48,11 @@ pub static MODES: [Mode; 3] = [
     },
 ];
 
+/// Converts a PNG picture to a data URL.
+pub fn to_data_url(picture: &[u8]) -> String {
+    format!("data:image/png;base64,{}", BASE64_STANDARD.encode(picture))
+}
+
 /// Runs the system capture tool and reads its result.
 ///
 /// - captures into a temporary PNG file with the given arguments
@@ -66,10 +71,7 @@ pub fn capture(args: &[&str]) -> Result<Option<String>, Box<dyn Error>> {
     if image.is_empty() {
         return Ok(None);
     }
-    Ok(Some(format!(
-        "data:image/png;base64,{}",
-        BASE64_STANDARD.encode(image)
-    )))
+    Ok(Some(to_data_url(&image)))
 }
 
 /// Captures the display that contains the mouse pointer.

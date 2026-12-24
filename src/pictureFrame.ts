@@ -9,8 +9,8 @@ export type PictureFrame = { bounds: Box; scale: number };
 /** Largest side and area of a picture in pixels. */
 export type PictureLimits = { side: number; area: number };
 
-/** Limits of a picture that is exported. */
-const EXPORT_LIMITS: PictureLimits = { side: 8192, area: Infinity };
+/** Limits of a picture that is exported. The canvas draws and encodes pictures of this size. */
+export const EXPORT_LIMITS: PictureLimits = { side: 65_535, area: 2 ** 27 };
 
 /** Limits of a picture that Claude processes without resizing, so that its coordinates stay the same. */
 export const CLAUDE_LIMITS: PictureLimits = { side: 1540, area: 1_100_000 };
