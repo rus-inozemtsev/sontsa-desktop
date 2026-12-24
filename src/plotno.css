@@ -71,7 +71,7 @@
 }
 
 /**
- * Colors of the working part of Kolas.
+ * Colors of the working part of Kolas and of the Sontsa app.
  *
  * - panel holds the board, card lies on it
  * - faint is quieter than muted
@@ -108,7 +108,7 @@
   --field: oklch(55.6% 0 none); /* neutral-500 */
   --hover: oklch(26.9% 0 none / 60%); /* neutral-800 */
   --selected: oklch(26.9% 0 none); /* neutral-800 */
-  --selected-line: oklch(82.8% 0.189 84.429); /* amber-400 */
+  --selected-line: oklch(97% 0 none); /* neutral-100 */
   --danger: oklch(70.4% 0.191 22.216); /* red-400 */
   --mark: oklch(63.7% 0.237 25.331); /* red-500 */
   --window-name: rgb(255 255 255 / 57.5%);
@@ -354,4 +354,15 @@
   --font-heading: var(--font-main);
   --font-weight-medium: 450;
   --text-xs: 0.8125rem;
+}
+
+/** Accents of the products on the dark working part. */
+:root[data-product="kolas"][data-theme="app-dark"] {
+  --selected-line: oklch(82.8% 0.189 84.429); /* amber-400 */
+}
+
+:root[data-product="sontsa"][data-theme="app-dark"] {
+  --brand-text: oklch(70.4% 0.191 22.216); /* red-400 */
+  --brand-soft: oklch(25.8% 0.092 26.042); /* red-950 */
+  --selected-line: oklch(63.7% 0.237 25.331); /* red-500 */
 }

@@ -214,7 +214,7 @@ export function Toolbar({
       <div
         role="toolbar"
         aria-label="Drawing tools"
-        className="flex shrink-0 items-start justify-center gap-3 border-b px-4 pb-2"
+        className="flex shrink-0 items-start justify-center gap-3 border-b bg-panel px-4 pb-2"
       >
         <div role="group" aria-label="Tool" className="flex gap-1">
           {TOOLS.map(({ tool, label, Icon }, index) => (
@@ -257,7 +257,7 @@ export function Toolbar({
                 aria-pressed={value === color}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onColorChange(value)}
-                className="size-6 rounded-full border border-foreground/25 ring-foreground ring-offset-2 ring-offset-background outline-none focus-visible:ring-2 aria-pressed:ring-2"
+                className="size-6 rounded-full border border-foreground/25 outline-offset-2 outline-foreground focus-visible:outline-2 aria-pressed:outline-2"
                 style={{ backgroundColor: value }}
               />
             </WithCaption>

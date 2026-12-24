@@ -47,7 +47,7 @@ export function WindowHeader({ children }: { children: ReactNode }) {
   return (
     <header
       data-tauri-drag-region
-      className="window-header"
+      className="window-header bg-panel"
       style={hasButtons ? undefined : { paddingLeft: EDGE_PADDING }}
     >
       {IS_MAC && (

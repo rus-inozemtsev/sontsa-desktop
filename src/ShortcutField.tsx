@@ -57,7 +57,7 @@ export function ShortcutField({
     <div className="flex items-center gap-3">
       <span className="mr-auto">{action}</span>
       {isRecording ? (
-        <span role="status" className="text-muted">
+        <span role="status" className="text-brand-text">
           Press the new keys
         </span>
       ) : (

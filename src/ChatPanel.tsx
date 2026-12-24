@@ -140,7 +140,7 @@ export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
     <aside
       ref={panelRef}
       aria-label="Chat"
-      className="flex w-sidebar shrink-0 flex-col border-l text-sm"
+      className="flex w-sidebar shrink-0 flex-col border-l bg-panel text-sm"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.nativeEvent.isComposing) {
           (document.activeElement as HTMLElement | null)?.blur();

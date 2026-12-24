@@ -12,9 +12,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-foreground font-semibold text-background hover:bg-foreground/80",
+          "bg-brand font-semibold text-brand-on hover:bg-brand-hover",
         ghost: "hover:bg-hover aria-expanded:bg-hover",
-        active: "bg-brand text-white",
+        active: "bg-foreground text-background",
         outline:
           "border border-line bg-surface hover:border-field aria-expanded:border-field",
       },
