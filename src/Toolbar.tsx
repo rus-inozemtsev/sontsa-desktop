@@ -2,12 +2,10 @@
  * @see https://ui.shadcn.com/docs/components/button
  * @see https://lucide.dev/guide/packages/lucide-react
  * @see https://react.dev/reference/react/useEffectEvent
- * @see https://react.dev/reference/react-dom/flushSync
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Element/mousedown_event
  */
 import { type Ref, useEffect, useEffectEvent, useRef } from "react";
-import { flushSync } from "react-dom";
 import {
   Circle,
   Copy,
@@ -27,6 +25,7 @@ import { IS_MAC, isCommandHeld } from "@/platform";
 import type { ShareApp } from "@/share";
 import { ShareButton } from "@/ShareButton";
 import { SAVE_KEYS } from "@/shortcuts";
+import { finishTextInput } from "@/textInput";
 import { WindowHeader } from "@/WindowHeader";
 import { WithCaption } from "@/WithCaption";
 import type { Tool } from "@/shapes";
@@ -49,11 +48,6 @@ const COLOR_MODIFIER = IS_MAC ? "⌥" : "Alt+";
 
 /** Longest time between two presses of a double press, in milliseconds. */
 const DOUBLE_PRESS_INTERVAL = 500;
-
-/** Moves the focus away from the text field, which finishes the text input. */
-function finishTextInput() {
-  flushSync(() => (document.activeElement as HTMLElement | null)?.blur());
-}
 
 /** Renders a line between two groups of buttons. */
 function Divider() {

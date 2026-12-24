@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
 import { isCommandHeld } from "@/platform";
 import { UPDATE_KEYS } from "@/shortcuts";
+import { flushSnapshots } from "@/snapshots";
+import { finishTextInput } from "@/textInput";
 
 /** Shortest time between two successful checks for a new version, in milliseconds. */
 const CHECK_INTERVAL = 60 * 60 * 1000;
@@ -70,7 +72,7 @@ async function downloadUpdate(downloaded: Update | null) {
  * - checks for a new version at the start, at a regular interval, after the sleep of the computer and when the window gets the focus
  * - downloads it in the background and shows the message
  * - on a request from the menu bar or from the settings — checks at once and tells if there is no new version
- * - on "Restart" or Command or Control with U — installs the new version and restarts the app
+ * - on "Restart" or Command or Control with U — saves the changes of the canvas, installs the new version and restarts the app
  * - on "Later" — hides the message for a while or until a newer version
  */
 export function UpdateBanner() {
@@ -163,13 +165,15 @@ export function UpdateBanner() {
     };
   }, []);
 
-  /** Installs the new version and restarts the app. */
+  /** Saves the changes of the canvas, installs the new version and restarts the app. */
   async function handleRestart() {
     if (!update || isInstalling) {
       return;
     }
     setIsInstalling(true);
     try {
+      finishTextInput();
+      await flushSnapshots();
       await update.install();
       await invoke("restart");
     } catch (error) {
@@ -211,7 +215,7 @@ export function UpdateBanner() {
       <div>
         <p className="font-medium">Version {update.version} is downloaded</p>
         <p className="text-muted">
-          Restart to update. Save your picture first.
+          Restart to update. Your pictures are saved.
         </p>
       </div>
       <div className="flex justify-end gap-2">

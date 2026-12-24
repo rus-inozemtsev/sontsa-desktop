@@ -22,21 +22,25 @@ const OPENED_EVENT = "pictures-opened";
  *
  * - listens to screenshots, pasted and dropped files
  * - on macOS — takes the pictures that other programs opened, also before the start of the editor
- * - passes the address of each image to the callback
+ * - passes the address of each image to the callback and tells whether it is a new picture or an addition to the open one
  * - if the image cannot be added — shows a message
  */
-export function useImageInput(onImage: (url: string) => Promise<void>) {
-  const handleImage = useEffectEvent(async (url: string) => {
-    try {
-      await onImage(url);
-    } catch (error) {
-      await showError(error, "Failed to add the image");
-    }
-  });
+export function useImageInput(
+  onImage: (url: string, isNewPicture: boolean) => Promise<void>,
+) {
+  const handleImage = useEffectEvent(
+    async (url: string, isNewPicture: boolean) => {
+      try {
+        await onImage(url, isNewPicture);
+      } catch (error) {
+        await showError(error, "Failed to add the image");
+      }
+    },
+  );
 
   useEffect(() => {
     const unlisten = listen<string>(SCREENSHOT_EVENT, ({ payload }) =>
-      handleImage(payload),
+      handleImage(payload, true),
     );
     return () => {
       unlisten.then((stop) => stop());
@@ -46,7 +50,7 @@ export function useImageInput(onImage: (url: string) => Promise<void>) {
   const takeOpenedPictures = useEffectEvent(async () => {
     try {
       for (const url of await invoke<string[]>("take_opened_pictures")) {
-        await handleImage(url);
+        await handleImage(url, true);
       }
     } catch (error) {
       await showError(error, "Failed to open the picture");
@@ -70,7 +74,7 @@ export function useImageInput(onImage: (url: string) => Promise<void>) {
      *
      * - selects the image files from the transferred data
      * - prevents the default action if there are images
-     * - adds each image as a new layer
+     * - adds each image as a new layer of the open picture
      */
     async function handleTransfer(event: Event, data: DataTransfer | null) {
       const images = Array.from(data?.files ?? []).filter((file) =>
@@ -80,7 +84,7 @@ export function useImageInput(onImage: (url: string) => Promise<void>) {
         event.preventDefault();
       }
       for (const image of images) {
-        await handleImage(URL.createObjectURL(image));
+        await handleImage(URL.createObjectURL(image), false);
       }
     }
     function handlePaste(event: ClipboardEvent) {

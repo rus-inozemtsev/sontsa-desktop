@@ -36,11 +36,13 @@ export function isFilledField(target: EventTarget | null) {
 /**
  * Lets the user undo and redo the changes of the shapes with the keyboard.
  *
+ * - starts an empty history for each scene
  * - records the shapes after each finished change
  * - joins the consecutive changes that have the same group
  * - restores the shapes when a shortcut is pressed outside a filled text field
  */
 export function useHistory(
+  scene: object,
   shapes: Shape[],
   isChanging: boolean,
   getGroup: () => number | null,
@@ -48,8 +50,15 @@ export function useHistory(
 ) {
   const historyRef = useRef<History>({ past: [], present: shapes, future: [] });
   const groupRef = useRef<number | null>(null);
+  const sceneRef = useRef(scene);
 
   const recordShapes = useEffectEvent(() => {
+    if (scene !== sceneRef.current) {
+      sceneRef.current = scene;
+      groupRef.current = null;
+      historyRef.current = { past: [], present: shapes, future: [] };
+      return;
+    }
     const { present } = historyRef.current;
     if (isChanging || shapes === present) {
       return;
@@ -65,7 +74,7 @@ export function useHistory(
 
   useEffect(() => {
     recordShapes();
-  }, [shapes, isChanging]);
+  }, [scene, shapes, isChanging]);
 
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const action = getHistoryAction(event);

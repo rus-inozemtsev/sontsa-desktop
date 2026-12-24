@@ -14,9 +14,11 @@ import {
   type PointerEvent,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { PanelLeft } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { type CanvasUpdate, toDataUrl } from "@/chat";
@@ -48,14 +50,29 @@ import { renderPng } from "@/png";
 import { OUTLINE_WIDTH, ShapeFrame } from "@/ShapeFrame";
 import { ShapeView } from "@/ShapeView";
 import { type ShareApp, uploadPicture } from "@/share";
+import { PICTURES_KEYS } from "@/shortcuts";
+import { SnapshotPanel } from "@/SnapshotPanel";
+import {
+  closeScene,
+  createScene,
+  type LoadedScene,
+  loadScene,
+  restoreLastScene,
+  saveLink,
+  saveScene,
+  setOpenScene,
+  useSnapshots,
+} from "@/snapshots";
 import { TextField, type TextDraft } from "@/TextField";
+import { finishTextInput } from "@/textInput";
 import { Toolbar } from "@/Toolbar";
 import { Button } from "@/components/ui/button";
 import { useHistory } from "@/useHistory";
 import { useImageInput } from "@/useImageInput";
 import { type ArrowPress, useObjectKeys } from "@/useObjectKeys";
+import { useSidebar } from "@/useSidebar";
 import { useView } from "@/useView";
-import { fitView, isFitting, toScene, type View } from "@/view";
+import { DEFAULT_VIEW, fitView, isFitting, toScene, type View } from "@/view";
 import {
   END_HANDLE,
   FONT_SIZE,
@@ -87,6 +104,9 @@ const LAYER_DIRECTIONS: Record<string, number> = {
   BracketRight: 1,
 };
 
+/** Offsets in the list of the pictures of the keys that open another picture. */
+const PICTURE_OFFSETS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
+
 /** Distances on the screen by which an arrow key moves or resizes an object, without and with Shift. */
 const NUDGE_STEP = { normal: 1, fast: 10 };
 
@@ -113,7 +133,9 @@ type Drag =
 /**
  * Renders a full-window editor of shapes, texts and images.
  *
- * - adds received screenshots, pasted and dropped images as new layers on top
+ * - opens each received screenshot as a new picture
+ * - adds pasted and dropped images as new layers on top
+ * - saves the changes of the picture, restores the last picture at the start and opens the saved ones
  * - shows a hint while there are no shapes and no text is being typed
  * - draws a new shape with the active tool
  * - moves, resizes, recolors and deletes the selected shape and changes its layer
@@ -139,7 +161,12 @@ export function Editor() {
     isFinished: false,
   });
   const chatTurnRef = useRef<number | null>(null);
+  const loadingRef = useRef(0);
+  const [scene, setScene] = useState(createScene);
   const [shapes, setShapes] = useState<Shape[]>([]);
+  const currentRef = useRef<LoadedScene>({ scene, shapes });
+  const { snapshots, openId } = useSnapshots();
+  const sidebar = useSidebar();
   const [isDragging, setIsDragging] = useState(false);
   const [isNudging, setIsNudging] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -202,37 +229,203 @@ export function Editor() {
     setSelectedId(null);
   }
 
+  /** Tells whether the canvas has anything that a new picture would replace. */
+  const canCreate = shapes.length > 0 || textDraft !== null;
+
+  /** Tells whether a change of the shapes is not finished yet. */
+  const isChanging =
+    isDragging || isNudging || textDraft !== null || cropDraft !== null;
+
+  useLayoutEffect(() => {
+    currentRef.current = { scene, shapes };
+  }, [scene, shapes]);
+
+  useEffect(() => setOpenScene(scene), [scene]);
+
+  useEffect(() => {
+    if (!isChanging) {
+      saveScene(scene, shapes);
+    }
+  }, [scene, shapes, isChanging]);
+
   /**
-   * Adds an image as a new layer.
+   * Replaces the scene on the canvas.
    *
+   * - finishes the text input and saves the previous scene
+   * - cancels the crop, the pointer action and the selection
+   * - forgets the picture that the chat saw
+   * - shows the new scene
+   */
+  function showScene(next: LoadedScene, nextView: View) {
+    if (canvasRef.current?.contains(document.activeElement)) {
+      finishTextInput();
+    }
+    const previous = currentRef.current;
+    saveScene(previous.scene, previous.shapes);
+    closeScene(previous.scene);
+    loadingRef.current++;
+    dragRef.current = null;
+    setIsDragging(false);
+    setIsNudging(false);
+    setTextDraft(null);
+    setCropDraft(null);
+    setSelectedId(null);
+    setSelectedScene(null);
+    chatTurnRef.current = null;
+    chatMovesRef.current = {
+      turn: chatMovesRef.current.turn + 1,
+      frame: null,
+      previous: new Map(),
+      isFinished: false,
+    };
+    lastIdRef.current = Math.max(0, ...next.shapes.map(({ id }) => id));
+    setScene(next.scene);
+    setShapes(next.shapes);
+    setView(nextView);
+  }
+
+  /** Returns the view that shows all shapes. */
+  function getFullView(content: Shape[]) {
+    return content.length > 0
+      ? fitView(getBounds(content), canvasRef.current!.getBoundingClientRect())
+      : DEFAULT_VIEW;
+  }
+
+  /** Starts an empty scene. */
+  function startNewScene() {
+    showScene({ scene: createScene(), shapes: [] }, DEFAULT_VIEW);
+    sidebar.closeOverlay();
+  }
+
+  /**
+   * Opens a saved picture.
+   *
+   * - the picture is already open — does nothing
+   * - another picture is requested while this one is loading — ignores this one
+   * - shows a message if it fails
+   */
+  async function openSnapshot(id: string) {
+    sidebar.closeOverlay();
+    const request = ++loadingRef.current;
+    if (id === currentRef.current.scene.id) {
+      return;
+    }
+    try {
+      const loaded = await loadScene(id);
+      if (request === loadingRef.current) {
+        showScene(loaded, getFullView(loaded.shapes));
+      } else {
+        closeScene(loaded.scene);
+      }
+    } catch (error) {
+      await showError(error, "Failed to open the picture");
+    }
+  }
+
+  /** Clears the canvas if it shows the picture that is being deleted. */
+  function handleSnapshotDelete(id: string) {
+    if (id === currentRef.current.scene.id) {
+      showScene({ scene: createScene(), shapes: [] }, DEFAULT_VIEW);
+    }
+  }
+
+  const restoreCanvas = useEffectEvent(async () => {
+    try {
+      const loaded = await restoreLastScene();
+      const current = currentRef.current;
+      const isUntouched =
+        current.scene.id === null && current.shapes.length === 0;
+      if (loaded && isUntouched) {
+        showScene(loaded, getFullView(loaded.shapes));
+      }
+    } catch (error) {
+      await showError(error, "Failed to restore the last picture");
+    }
+  });
+
+  useEffect(() => {
+    restoreCanvas();
+  }, []);
+
+  /**
+   * Handles the shortcuts of the saved pictures.
+   *
+   * - Command or Control with N — starts an empty scene
+   * - Command or Control with an arrow key — opens a newer or an older picture, or the newest one if the canvas shows no saved picture
+   */
+  const handlePictureKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (!isCommandHeld(event) || event.altKey || event.shiftKey) {
+      return;
+    }
+    if (event.code === "KeyN") {
+      event.preventDefault();
+      if (canCreate && !event.repeat) {
+        startNewScene();
+      }
+      return;
+    }
+    const offset = PICTURE_OFFSETS[event.key];
+    if (!offset || event.target instanceof HTMLTextAreaElement) {
+      return;
+    }
+    event.preventDefault();
+    const index = snapshots.findIndex(({ id }) => id === openId);
+    const next = index < 0 ? snapshots[0] : snapshots[index + offset];
+    if (next) {
+      openSnapshot(next.id);
+    }
+  });
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => handlePictureKeyDown(event);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  /**
+   * Adds an image.
+   *
+   * - waits until the last picture is restored
    * - loads the image to get its size in screen points
-   * - places it in the center of the visible part of the scene
+   * - new picture or an empty canvas — opens the image as a new picture
+   * - otherwise — adds it as a new layer in the center of the visible part of the scene
    * - if it does not fit into the canvas — shows the whole image
    */
-  async function addImage(url: string) {
+  async function addImage(url: string, isNewPicture: boolean) {
+    await restoreLastScene().catch(() => null);
     const image = await loadImage(url);
     const pixelScale = await getPixelScale(url);
     const source = { width: image.naturalWidth, height: image.naturalHeight };
     const width = source.width / pixelScale;
     const height = source.height / pixelScale;
     const canvas = canvasRef.current!.getBoundingClientRect();
-    const center = toScene(view, getCenter());
+    const isNewScene = isNewPicture || currentRef.current.shapes.length === 0;
+    const center = isNewScene ? { x: 0, y: 0 } : toScene(view, getCenter());
     const box = {
       x: center.x - width / 2,
       y: center.y - height / 2,
       width,
       height,
     };
-    setCropDraft(null);
-    addShape({
-      id: ++lastIdRef.current,
+    const shape: Shape = {
+      id: isNewScene ? 1 : ++lastIdRef.current,
       type: "image",
       url,
       source,
       crop: { x: 0, y: 0, ...source },
       color: DEFAULT_COLOR,
       ...getCorners(box),
-    });
+    };
+    if (isNewScene) {
+      showScene(
+        { scene: createScene(), shapes: [shape] },
+        fitView(box, canvas),
+      );
+      setSelectedId(shape.id);
+      return;
+    }
+    setCropDraft(null);
+    addShape(shape);
     if (!isFitting(box, canvas, view.zoom)) {
       setView(fitView(box, canvas));
     }
@@ -247,12 +440,7 @@ export function Editor() {
     return turn;
   }
 
-  useHistory(
-    shapes,
-    isDragging || isNudging || textDraft !== null || cropDraft !== null,
-    takeChatTurn,
-    setShapes,
-  );
+  useHistory(scene, shapes, isChanging, takeChatTurn, setShapes);
 
   useEffect(() => {
     if (editableId === undefined) {
@@ -743,12 +931,15 @@ export function Editor() {
   /**
    * Returns the shape that the chat wants to change.
    *
-   * - if there is no such shape or the user is changing it — throws an error
+   * - if there is no such shape, the chat has not seen this scene or the user is changing the shape — throws an error
    */
   function getShapeForChat(id: number) {
     const shape = shapes.find((item) => item.id === id);
     if (!shape) {
       throw new Error("There is no object with this id");
+    }
+    if (!chatMovesRef.current.frame) {
+      throw new Error("The user has opened another picture");
     }
     const drag = dragRef.current;
     if (
@@ -862,13 +1053,16 @@ export function Editor() {
    *
    * - app — passes the picture to it
    * - no app — uploads the picture and copies the link to the clipboard
+   * - remembers the link in the list of the pictures
    */
   async function handleShare(app?: ShareApp) {
     const picture = await renderPng(shapes);
-    if (app) {
-      await app.share(picture);
-    } else {
-      await writeText(await uploadPicture(picture));
+    const link = app ? await app.share(picture) : await uploadPicture(picture);
+    if (link && !app) {
+      await writeText(link);
+    }
+    if (link) {
+      await saveLink(scene, link);
     }
   }
 
@@ -893,7 +1087,15 @@ export function Editor() {
         onCopy={handleCopy}
         onShare={handleShare}
       />
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
+        <SnapshotPanel
+          isOpen={sidebar.isOpen}
+          canCreate={canCreate}
+          onToggle={sidebar.toggle}
+          onCreate={startNewScene}
+          onOpen={openSnapshot}
+          onDelete={handleSnapshotDelete}
+        />
         <div
           ref={canvasRef}
           className="relative min-w-0 flex-1 overflow-hidden bg-canvas"
@@ -986,6 +1188,17 @@ export function Editor() {
             />
           )}
           <div className="absolute bottom-4 left-4 flex gap-2">
+            {!sidebar.isOpen && (
+              <Button
+                variant="outline"
+                size="icon"
+                title={`Recent pictures ${PICTURES_KEYS}`}
+                aria-label="Recent pictures"
+                onClick={sidebar.toggle}
+              >
+                <PanelLeft />
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"

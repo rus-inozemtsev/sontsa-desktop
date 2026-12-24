@@ -10,6 +10,7 @@ import { Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { setTheme, THEMES, useTheme } from "@/appearance";
 import { showError } from "@/error";
+import { RetentionField } from "@/RetentionField";
 import { setLaunchAtLogin, setShortcut, useSettings } from "@/settings";
 import { ShortcutField } from "@/ShortcutField";
 import { GLOBAL_ACTIONS, isSettingsShortcut } from "@/shortcuts";
@@ -28,6 +29,7 @@ const SETTINGS_EVENT = "settings-requested";
  * - opens the settings also on a request from the menu bar
  * - changes the global shortcuts and shows the error if the keys are not available
  * - changes the color theme
+ * - changes the time during which the pictures are kept
  * - turns the launch at login on or off
  * - shows the version, opens the documentation and checks for updates
  */
@@ -108,6 +110,7 @@ export function SettingsDialog() {
             ))}
           </div>
         </section>
+        <RetentionField onChange={change} />
         <label className="flex items-center gap-2">
           <input
             type="checkbox"

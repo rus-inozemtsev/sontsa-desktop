@@ -53,17 +53,22 @@ export async function uploadPicture(picture: ArrayBuffer) {
   return `${VIEW_URL}/${id}`;
 }
 
-/** App that receives a picture: its name, its link scheme and the action that passes the picture to it. */
+/** App that receives a picture: its name, its link scheme and the action that passes the picture to it and returns the link if there is one. */
 export type ShareApp = {
   name: string;
   scheme: string;
   doneCaption: string;
-  share: (picture: ArrayBuffer) => Promise<void>;
+  share: (picture: ArrayBuffer) => Promise<string | null>;
 };
 
-/** Uploads a picture and returns the encoded address of its page. */
-async function getLinkParameter(picture: ArrayBuffer) {
-  return encodeURIComponent(await uploadPicture(picture));
+/** Uploads a picture, opens an app with the link and returns the link. */
+async function shareLink(
+  picture: ArrayBuffer,
+  getAppUrl: (parameter: string) => string,
+) {
+  const link = await uploadPicture(picture);
+  await openUrl(getAppUrl(encodeURIComponent(link)));
+  return link;
 }
 
 /**
@@ -82,6 +87,7 @@ async function shareWithClaude(picture: ArrayBuffer) {
   if (isConfirmed) {
     await invoke("open_app", { scheme: "claude" });
   }
+  return null;
 }
 
 /** Supported apps: messengers receive a link, Claude receives the picture through the clipboard. */
@@ -90,15 +96,15 @@ const APPS: ShareApp[] = [
     name: "Telegram",
     scheme: "tg",
     doneCaption: "Opened",
-    share: async (picture) =>
-      openUrl(`tg://msg_url?url=${await getLinkParameter(picture)}`),
+    share: (picture) =>
+      shareLink(picture, (link) => `tg://msg_url?url=${link}`),
   },
   {
     name: "WhatsApp",
     scheme: "whatsapp",
     doneCaption: "Opened",
-    share: async (picture) =>
-      openUrl(`whatsapp://send?text=${await getLinkParameter(picture)}`),
+    share: (picture) =>
+      shareLink(picture, (link) => `whatsapp://send?text=${link}`),
   },
   {
     name: "Claude",

@@ -76,6 +76,12 @@ export const CHAT_KEYS = byPlatform("⌘J", "Ctrl+J");
 /** Label of the shortcut that saves the picture. */
 export const SAVE_KEYS = byPlatform("⌃S", "Ctrl+S");
 
+/** Label of the shortcut that shows or hides the list of the pictures. */
+export const PICTURES_KEYS = byPlatform("⌘B", "Ctrl+B");
+
+/** Label of the shortcut that starts an empty canvas. */
+export const NEW_KEYS = byPlatform("⌘N", "Ctrl+N");
+
 /** Groups of the shortcuts inside the window. */
 export const SHORTCUT_GROUPS: { title: string; hints: ShortcutHint[] }[] = [
   {
@@ -88,6 +94,21 @@ export const SHORTCUT_GROUPS: { title: string; hints: ShortcutHint[] }[] = [
         action: "Copy the picture",
       },
       { keys: byPlatform("⇧⌘L", "Ctrl+Shift+L"), action: "Copy a link" },
+    ],
+  },
+  {
+    title: "Recent pictures",
+    hints: [
+      { keys: PICTURES_KEYS, action: "Show or hide the list" },
+      { keys: NEW_KEYS, action: "New canvas" },
+      {
+        keys: byPlatform("⌘↑ ⌘↓", "Ctrl+↑ Ctrl+↓"),
+        action: "Open a newer or older one",
+      },
+      { keys: "↑ ↓ Enter", action: "Choose in the list" },
+      { keys: "P", action: "Pin in the list" },
+      { keys: "L", action: "Copy the link in the list" },
+      { keys: byPlatform("⌫", "Delete"), action: "Delete in the list" },
     ],
   },
   {

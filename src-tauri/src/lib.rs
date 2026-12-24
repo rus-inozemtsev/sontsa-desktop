@@ -27,6 +27,7 @@ mod screen_access;
 mod screenshot;
 #[cfg(desktop)]
 mod settings;
+mod snapshots;
 #[cfg(target_os = "macos")]
 mod tray;
 
@@ -217,9 +218,25 @@ pub fn run() {
             #[cfg(desktop)]
             settings::set_launch_at_login,
             #[cfg(desktop)]
-            settings::set_shortcut
+            settings::set_shortcut,
+            snapshots::clean_snapshots,
+            snapshots::create_snapshot,
+            snapshots::delete_snapshot,
+            snapshots::get_snapshot_retention,
+            snapshots::list_snapshots,
+            snapshots::purge_snapshots,
+            snapshots::read_snapshot,
+            snapshots::read_snapshot_image,
+            snapshots::restore_snapshot,
+            snapshots::save_snapshot,
+            snapshots::save_snapshot_image,
+            snapshots::save_snapshot_thumbnail,
+            snapshots::set_snapshot_link,
+            snapshots::set_snapshot_pinned,
+            snapshots::set_snapshot_retention
         ])
         .setup(|_app| {
+            snapshots::start(_app.handle());
             #[cfg(desktop)]
             {
                 let app = _app.handle();

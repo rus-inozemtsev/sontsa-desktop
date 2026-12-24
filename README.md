@@ -101,7 +101,7 @@ The app checks the latest GitHub release at the start, at a regular interval, af
 ## Window
 
 - The header replaces the system title bar on macOS: drag it to move the window, double-click it to zoom the window. On Windows the system title bar stays
-- Closing the window on macOS hides it and keeps the canvas. Click the icon in the Dock, press `Ctrl+Option+Cmd+Space` or choose **Open Sontsa** in the menu bar to show it again
+- Closing the window on macOS hides it. Click the icon in the Dock, press `Ctrl+Option+Cmd+Space` or choose **Open Sontsa** in the menu bar to show it again
 - The app remembers the size and the position of the window
 
 The colors and sizes come from `src/plotno.css`, which is shared by all plotno products. Do not change this copy.
@@ -111,6 +111,7 @@ The colors and sizes come from `src/plotno.css`, which is shared by all plotno p
 Press `Cmd+,` on macOS or `Ctrl+,` on Windows, use the button at the bottom of the canvas, or choose **Settings…** in the macOS menu bar:
 
 - the global shortcuts: a new one needs at least two modifier keys and a letter, a digit or the space bar
+- the time during which the pictures are kept: 7, 30 or 90 days, or without a limit
 - the start of the app at login: on macOS the window stays hidden until you open it
 - the color theme: dark, light or the theme of the system. The app starts with the dark one
 - the version of the app, the link to the documentation on [plotno.by](https://plotno.by/docs/sontsa) and the check for updates
@@ -121,7 +122,7 @@ The changed shortcuts are kept in `shortcuts.json` in the configuration folder o
 
 ## Browser Extension
 
-The [extension for Chrome and Safari](https://github.com/rus-inozemtsev/sontsa-extension) captures a whole web page and opens the picture in the app as a new layer (macOS only).
+The [extension for Chrome and Safari](https://github.com/rus-inozemtsev/sontsa-extension) captures a whole web page and opens it in the app as a new picture, which also appears in the list of the recent pictures (macOS only).
 
 - At its start the app writes its description for Google Chrome, `dev.sontsa.desktop.json` in the folder `NativeMessagingHosts`. Chrome then starts the executable of the app, which receives the picture and opens it in the running app. The code is in `src-tauri/src/native_host.rs`
 - Chrome lets only the extension with the identifier from `native_host.rs` do this
@@ -129,6 +130,28 @@ The [extension for Chrome and Safari](https://github.com/rus-inozemtsev/sontsa-e
 - The app deletes the file of the picture after it reads it
 
 The release takes the extension for Safari from the folder `sontsa-extension` next to this one.
+
+## Recent Pictures
+
+The panel to the left of the canvas lists the saved pictures by day, from the newest to the oldest. Choose one to go on with its marks: they stay separate objects.
+
+- A new capture opens as a new picture. A pasted or dropped image becomes a new layer of the open picture, or a new picture if the canvas is empty. To join two captures, copy one and paste it into the other
+- The app saves each change by itself and shows the same picture after a restart or an update. An empty canvas is not saved, so the picture keeps its last state
+- Pictures stay on this computer until you press **Share**. A shared picture has a link button that copies the address again
+- Pictures are erased 30 days after the last change. The settings change this period. Pinned pictures and the open one are kept
+- A deleted picture can be restored for a few seconds with **Undo** or the undo shortcut in the panel, then it is erased
+- In a window narrower than 1024 px the panel is hidden and opens over the canvas
+
+Each picture has its own folder in `snapshots` in the local data folder of the app (`~/Library/Application Support/dev.sontsa.desktop` on macOS), named after the local date and time:
+
+| File                         | Content                                                                                                |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `original.png`               | The first image. The app never changes it. Another image type has its own extension                    |
+| `image-2.png`, `image-3.png` | The images that were added later                                                                       |
+| `marks.json`                 | The version of the format, the dates, the link, the pin and all objects with their positions and crops |
+| `thumb.webp`                 | The thumbnail. The app renders it again after a change and when it restores the picture at the start   |
+
+There is no database: the list is built from the folders. The code is in `src-tauri/src/snapshots.rs` and `src/snapshots.ts`. The retention period is in `snapshots.json` in the configuration folder of the app.
 
 ## Installation on macOS
 
@@ -139,7 +162,7 @@ The app helps to finish the installation. The code is in `src-tauri/src/installe
 
 ## Images and Texts
 
-- Paste an image or drop image files on the window to add them as new layers on top
+- Paste an image or drop image files on the window to add them as new layers of the open picture
 - Double-click a text with the selection tool to edit it
 - Press the crop button to crop the selected image, or the top one if no image is selected: draw a frame, drag it from the inside to move it or drag its corners to resize it, then press `Enter` to apply or `Esc` to cancel
 - Press the crop button again and then **Reset** to restore the whole image
@@ -166,7 +189,7 @@ New shapes and texts have the same size on the screen at any zoom. A saved, copi
 
 ## Work Offline
 
-Sontsa has no accounts. Captures, the canvas, copying and saving work without the internet. Only three things need it:
+Sontsa has no accounts. Captures, the canvas, the recent pictures, copying and saving work without the internet. Only three things need it:
 
 - a link to the picture, also for Telegram and WhatsApp: without a connection a message says so
 - the chat, which also needs a Claude account: it says that there is no connection and keeps trying
@@ -204,12 +227,12 @@ The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an
 
 `Ctrl+Option+Cmd` is the base for the default global shortcuts in this app: each one is this base plus one key. They can be changed in the settings.
 
-| Shortcut                | Action                                                                                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Ctrl+Option+Cmd+Space` | Brings the app window to the front                                                                                                          |
-| `Ctrl+Option+Cmd+0`     | Takes a screenshot of the screen with the mouse pointer and adds it to the editor as a new layer on top (macOS only)                        |
-| `Ctrl+Option+Cmd+9`     | Lets you click a window, takes a screenshot of it and adds it to the editor as a new layer on top; `Esc` cancels (macOS only)               |
-| `Ctrl+Option+Cmd+8`     | Lets you select an area of the screen, takes a screenshot of it and adds it to the editor as a new layer on top; `Esc` cancels (macOS only) |
+| Shortcut                | Action                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `Ctrl+Option+Cmd+Space` | Brings the app window to the front                                                                                        |
+| `Ctrl+Option+Cmd+0`     | Takes a screenshot of the screen with the mouse pointer and opens it as a new picture (macOS only)                        |
+| `Ctrl+Option+Cmd+9`     | Lets you click a window, takes a screenshot of it and opens it as a new picture; `Esc` cancels (macOS only)               |
+| `Ctrl+Option+Cmd+8`     | Lets you select an area of the screen, takes a screenshot of it and opens it as a new picture; `Esc` cancels (macOS only) |
 
 Press `?` or the keyboard button at the bottom of the canvas to see the list of shortcuts in the app.
 
@@ -225,6 +248,9 @@ Shortcuts inside the app window. Tools and colors are numbered from left to righ
 | `Cmd+A`           | `Ctrl+A`                   | Selects the whole canvas                                    |
 | `Cmd+C`           | `Ctrl+C`                   | Copies the selected canvas as a picture                     |
 | `Shift+Cmd+L`     | `Ctrl+Shift+L`             | Shares the picture and copies the link                      |
+| `Cmd+B`           | `Ctrl+B`                   | Shows or hides the recent pictures                          |
+| `Cmd+N`           | `Ctrl+N`                   | Starts an empty canvas                                      |
+| `Cmd+↑`, `Cmd+↓`  | `Ctrl+↑`, `Ctrl+↓`         | Opens a newer or an older picture                           |
 | `Cmd+J`           | `Ctrl+J`                   | Moves the focus to the chat; `Esc` returns it to the canvas |
 | `Cmd+Z`           | `Ctrl+Z`                   | Undoes the last change of the canvas                        |
 | `Shift+Cmd+Z`     | `Ctrl+Shift+Z` or `Ctrl+Y` | Redoes the undone change                                    |
@@ -247,9 +273,20 @@ Objects of the canvas, on both systems. The arrow keys use `Option` on macOS and
 | `Enter`                 | Adds a shape or a text in the center of the canvas with the active tool, edits the selected text, applies the crop |
 | `Delete`                | Deletes the selected object                                                                                        |
 
+In the list of the recent pictures, on both systems:
+
+| Shortcut                | Action                                                        |
+| ----------------------- | ------------------------------------------------------------- |
+| `↑`, `↓`, `Home`, `End` | Move the focus                                                |
+| `Enter`                 | Opens the picture                                             |
+| `P`                     | Pins or unpins it                                             |
+| `L`                     | Copies the link to a shared picture                           |
+| `Delete`                | Deletes it; `Cmd+Z` or `Ctrl+Z` restores it for a few seconds |
+| `Esc`                   | Returns the focus to the canvas                               |
+
 `Tab` also reaches all buttons, and `Enter` presses the focused one. Press the down arrow key on **Share** to open its menu. Only the pen needs a pointer.
 
-Undo covers all changes of the canvas, also the changes that the chat made: all changes of one answer are undone together. While you type, the same shortcut undoes the text input. It works for the canvas again when the input of the chat is empty. In the chat and in a text field, the shortcuts that select and copy the canvas work with the text. The app does not keep the history after it is closed.
+Undo covers all changes of the canvas, also the changes that the chat made: all changes of one answer are undone together. While you type, the same shortcut undoes the text input. It works for the canvas again when the input of the chat is empty. In the chat and in a text field, the shortcuts that select and copy the canvas work with the text. Each picture has its own undo history, which ends when you open another picture or quit the app.
 
 ## License
 

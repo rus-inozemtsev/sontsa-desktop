@@ -80,11 +80,12 @@ export async function renderPng(
   }
 
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bounds.width * scale);
-  canvas.height = Math.round(bounds.height * scale);
+  canvas.width = Math.max(1, Math.round(bounds.width * scale));
+  canvas.height = Math.max(1, Math.round(bounds.height * scale));
   const context = canvas.getContext("2d")!;
   context.scale(scale, scale);
   context.translate(-bounds.x, -bounds.y);
+  context.imageSmoothingQuality = "high";
   context.lineCap = "round";
   context.lineJoin = "round";
 
