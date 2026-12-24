@@ -2,7 +2,7 @@
  * @see https://v2.tauri.app/learn/window-customization/#macos-transparent-titlebar-with-custom-window-background-color
  * @see https://v2.tauri.app/reference/javascript/api/namespacewindow/#isfullscreen
  */
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { IS_MAC } from "@/platform";
 
@@ -35,27 +35,28 @@ function useFullScreen() {
 }
 
 /**
- * Renders the header of the window.
+ * Renders the header that replaces the system title bar on macOS.
  *
  * - moves the window when it is dragged
- * - on macOS — shows the name of the app next to the window buttons
- * - shows the actions at the right edge
+ * - leaves space for the window buttons
+ * - shows the name of the app next to them if there is enough space
  */
-export function WindowHeader({ children }: { children: ReactNode }) {
+export function WindowHeader({ hasName }: { hasName: boolean }) {
   const isFullScreen = useFullScreen();
-  const hasButtons = IS_MAC && !isFullScreen;
+  if (!IS_MAC) {
+    return null;
+  }
   return (
     <header
       data-tauri-drag-region
-      className="window-header bg-panel"
-      style={hasButtons ? undefined : { paddingLeft: EDGE_PADDING }}
+      className="window-header -mx-2"
+      style={isFullScreen ? { paddingLeft: EDGE_PADDING } : undefined}
     >
-      {IS_MAC && (
+      {hasName && (
         <span data-tauri-drag-region className="window-name">
           Sontsa
         </span>
       )}
-      <div className="ml-auto flex gap-1">{children}</div>
     </header>
   );
 }

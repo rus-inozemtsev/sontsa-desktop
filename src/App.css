@@ -3,6 +3,7 @@
  * @see https://tailwindcss.com/docs/theme
  * @see https://fontsource.org/fonts/manrope/install
  * @see https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face
+ * @see https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion
  */
 @import "tailwindcss";
 @import "./plotno.css";
@@ -24,6 +25,28 @@
   --color-panel: var(--panel);
   --color-selected: var(--selected);
   --color-faint: var(--faint);
+  --animate-added: var(--added-animation, blink 0.5s ease-in-out 2);
+}
+
+/** Fades an element out and in. */
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/** Outlines an element without motion. */
+@keyframes outline {
+  from,
+  to {
+    outline: 2px solid var(--field);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --added-animation: outline 1s;
+  }
 }
 
 :root {
@@ -31,7 +54,7 @@
 }
 
 :root[data-theme="app-dark"] {
-  --canvas: var(--background);
+  --canvas: var(--color-neutral-800);
 }
 
 @layer base {

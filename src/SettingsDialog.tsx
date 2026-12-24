@@ -1,12 +1,7 @@
 /**
- * @see https://v2.tauri.app/develop/calling-frontend/
- * @see https://v2.tauri.app/plugin/opener/
- * @see https://react.dev/reference/react/useEffect
+ * @see https://react.dev/reference/react/useState
  */
-import { useEffect, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { Settings } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { setTheme, THEMES, useTheme } from "@/appearance";
 import { showError } from "@/error";
@@ -15,36 +10,25 @@ import { setLaunchAtLogin, setShortcut, useSettings } from "@/settings";
 import { ShortcutField } from "@/ShortcutField";
 import { GLOBAL_ACTIONS, isSettingsShortcut } from "@/shortcuts";
 import { checkForUpdates } from "@/updates";
-import { WindowDialog } from "@/WindowDialog";
-
-/** Address of the documentation. */
-const DOCS_URL = "https://plotno.by/docs/sontsa";
-
-/** Event that asks to open the settings. */
-const SETTINGS_EVENT = "settings-requested";
+import { type DialogState, WindowDialog } from "@/WindowDialog";
 
 /**
- * Renders the button that opens the settings.
+ * Renders the settings.
  *
- * - opens the settings also on a request from the menu bar
  * - changes the global shortcuts and shows the error if the keys are not available
  * - changes the color theme
  * - changes the time during which the pictures are kept
  * - turns the launch at login on or off
- * - shows the version, opens the documentation and checks for updates
+ * - shows the version and checks for updates
  */
-export function SettingsDialog() {
-  const [isOpen, setIsOpen] = useState(false);
+export function SettingsDialog({
+  isOpen,
+  onOpenChange,
+  returnFocusRef,
+}: DialogState) {
   const [error, setError] = useState("");
   const activeTheme = useTheme();
   const { shortcuts, isLaunchedAtLogin, version } = useSettings();
-
-  useEffect(() => {
-    const unlisten = listen(SETTINGS_EVENT, () => setIsOpen(true));
-    return () => {
-      unlisten.then((stop) => stop());
-    };
-  }, []);
 
   /** Applies a change and shows its error. */
   async function change(run: () => Promise<void>) {
@@ -58,7 +42,7 @@ export function SettingsDialog() {
 
   /** Closes the settings and asks to check for a new version. */
   async function closeAndCheck() {
-    setIsOpen(false);
+    onOpenChange(false);
     try {
       await checkForUpdates();
     } catch (cause) {
@@ -69,12 +53,12 @@ export function SettingsDialog() {
   return (
     <WindowDialog
       title="Settings"
-      Icon={Settings}
       isOpen={isOpen}
       onOpenChange={(next) => {
         setError("");
-        setIsOpen(next);
+        onOpenChange(next);
       }}
+      returnFocusRef={returnFocusRef}
       isShortcut={isSettingsShortcut}
     >
       <div className="flex flex-col divide-y *:py-4 *:first:pt-0 *:last:pb-0">
@@ -125,17 +109,6 @@ export function SettingsDialog() {
         </label>
         <section className="flex items-center gap-2">
           <span className="mr-auto text-muted">Sontsa {version}</span>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              openUrl(DOCS_URL).catch((cause) =>
-                showError(cause, "Failed to open the documentation"),
-              )
-            }
-          >
-            Docs
-          </Button>
           <Button variant="outline" size="sm" onClick={closeAndCheck}>
             Check for updates
           </Button>

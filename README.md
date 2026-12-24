@@ -102,25 +102,34 @@ The updates come from the shared library [plotno-updater](https://github.com/rus
 
 ## Window
 
-- The header replaces the system title bar on macOS: drag it to move the window, double-click it to zoom the window. On Windows the system title bar stays
+- The toolbar and the top of the left panel replace the system title bar on macOS: drag their empty part to move the window, double-click it to zoom the window. On Windows the system title bar stays
 - Closing the window on macOS hides it. Click the icon in the Dock, press `Ctrl+Option+Cmd+Space` or choose **Open Sontsa** in the menu bar to show it again
 - The app remembers the size and the position of the window
+- The panel at the left edge holds the recent pictures and the menu of the profile. The button at its top makes it compact: small pictures and the avatar stay
 
 The colors and sizes come from `src/plotno.css`, which is shared by all plotno products. Do not change this copy.
 
 ## Settings
 
-Press `Cmd+,` on macOS or `Ctrl+,` on Windows, use the button at the bottom of the canvas, or choose **Settings…** in the macOS menu bar:
+Press `Cmd+,` on macOS or `Ctrl+,` on Windows, use the menu of the profile at the bottom of the left panel, or choose **Settings…** in the macOS menu bar:
 
 - the global shortcuts: a new one needs at least two modifier keys and a letter, a digit or the space bar
 - the time during which the pictures are kept: 7, 30 or 90 days, or without a limit
 - the start of the app at login: on macOS the window stays hidden until you open it
 - the color theme: dark, light or the theme of the system. The app starts with the dark one
-- the version of the app, the link to the documentation on [plotno.by](https://plotno.by/docs/sontsa) and the check for updates
+- the version of the app and the check for updates
 
-On macOS the documentation also opens from the **Help** menu.
+The documentation on [plotno.by](https://plotno.by/docs/sontsa) opens from the menu of the profile and, on macOS, from the **Help** menu.
 
 The changed shortcuts are kept in `shortcuts.json` in the configuration folder of the app.
+
+## Account
+
+**Sign in** in the menu of the profile opens the sign-in page of `auth.plotno.by` in the browser. The account is optional: the avatar stays empty without it, and all functions work.
+
+- The app keeps the name and the email in `account.json` in its configuration folder, and the refresh token in the macOS keychain or in the Windows Credential Manager
+- **Sign out** deletes both and revokes the token
+- The app is the client `sontsa-desktop` of the auth service. To use another service, set `SONTSA_AUTH_URL` during the build
 
 ## Browser Extension
 
@@ -137,12 +146,12 @@ The release takes the extension for Safari from the folder `sontsa-extension` ne
 
 The panel to the left of the canvas lists the saved pictures by day, from the newest to the oldest. Choose one to go on with its marks: they stay separate objects.
 
-- A new capture opens as a new picture. A pasted or dropped image becomes a new layer of the open picture, or a new picture if the canvas is empty. To join two captures, copy one and paste it into the other
+- A new capture opens as a new picture. A pasted or dropped image becomes a new layer of the open picture, or a new picture if the canvas is empty. To join two captures, drag one from the panel to the canvas, or press `A` in the list: it becomes a new layer with its marks, and the saved picture does not change. Undo removes the layer
 - The app saves each change by itself and shows the same picture after a restart or an update. An empty canvas is not saved, so the picture keeps its last state
 - Pictures stay on this computer until you press **Share**. A shared picture has a link button that copies the address again
 - Pictures are erased 30 days after the last change. The settings change this period. Pinned pictures and the open one are kept
 - A deleted picture can be restored for a few seconds with **Undo** or the undo shortcut in the panel, then it is erased
-- In a window narrower than 1024 px the panel is hidden and opens over the canvas
+- In a window narrower than 1024 px the panel is compact and opens over the canvas
 
 Each picture has its own folder in `snapshots` in the local data folder of the app (`~/Library/Application Support/dev.sontsa.desktop` on macOS), named after the local date and time:
 
@@ -191,11 +200,12 @@ New shapes and texts have the same size on the screen at any zoom. A saved, copi
 
 ## Work Offline
 
-Sontsa has no accounts. Captures, the canvas, the recent pictures, copying and saving work without the internet. Only three things need it:
+Sontsa works without an account. Captures, the canvas, the recent pictures, copying and saving work without the internet. Only these things need it:
 
 - a link to the picture, also for Telegram and WhatsApp: without a connection a message says so
 - the chat, which also needs a Claude account: it says that there is no connection and keeps trying
 - updates: the app checks for them again later
+- the sign-in
 
 ## Copy and Share
 
@@ -250,7 +260,7 @@ Shortcuts inside the app window. Tools and colors are numbered from left to righ
 | `Cmd+A`           | `Ctrl+A`                   | Selects the whole canvas                                    |
 | `Cmd+C`           | `Ctrl+C`                   | Copies the selected canvas as a picture                     |
 | `Shift+Cmd+L`     | `Ctrl+Shift+L`             | Shares the picture and copies the link                      |
-| `Cmd+B`           | `Ctrl+B`                   | Shows or hides the recent pictures                          |
+| `Cmd+B`           | `Ctrl+B`                   | Makes the left panel wide or compact                        |
 | `Cmd+N`           | `Ctrl+N`                   | Starts an empty canvas                                      |
 | `Cmd+↑`, `Cmd+↓`  | `Ctrl+↑`, `Ctrl+↓`         | Opens a newer or an older picture                           |
 | `Cmd+J`           | `Ctrl+J`                   | Moves the focus to the chat; `Esc` returns it to the canvas |
@@ -282,6 +292,7 @@ In the list of the recent pictures, on both systems:
 | ----------------------- | ------------------------------------------------------------- |
 | `↑`, `↓`, `Home`, `End` | Move the focus                                                |
 | `Enter`                 | Opens the picture                                             |
+| `A`                     | Adds it to the canvas as a new layer                          |
 | `P`                     | Pins or unpins it                                             |
 | `L`                     | Copies the link to a shared picture                           |
 | `Delete`                | Deletes it; `Cmd+Z` or `Ctrl+Z` restores it for a few seconds |

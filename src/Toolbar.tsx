@@ -26,7 +26,6 @@ import type { ShareApp } from "@/share";
 import { ShareButton } from "@/ShareButton";
 import { SAVE_KEYS } from "@/shortcuts";
 import { finishTextInput } from "@/textInput";
-import { WindowHeader } from "@/WindowHeader";
 import { WithCaption } from "@/WithCaption";
 import type { Tool } from "@/shapes";
 
@@ -51,7 +50,9 @@ const DOUBLE_PRESS_INTERVAL = 500;
 
 /** Renders a line between two groups of buttons. */
 function Divider() {
-  return <div aria-hidden="true" className="h-8 w-px bg-line" />;
+  return (
+    <div aria-hidden="true" className="h-8 w-px bg-line @max-3xl:hidden" />
+  );
 }
 
 type ToolbarProps = {
@@ -70,12 +71,13 @@ type ToolbarProps = {
 };
 
 /**
- * Renders the window header and the drawing toolbar.
+ * Renders the header of the main panel.
  *
- * - shows buttons that save, copy and share the picture in the header
+ * - on macOS — moves the window when its empty part is dragged
  * - shows a button for each tool and highlights the active one unless an image is being cropped
  * - shows a button that crops an image
  * - shows a button for each color and highlights the active one
+ * - shows buttons that save, copy and share the picture, without captions if there is little space
  * - keeps the focus in the text field when a color is pressed with the mouse
  * - activates tools and colors, crops an image, saves and shares the picture with keyboard shortcuts
  */
@@ -177,38 +179,15 @@ export function Toolbar({
   const isActive = (tool: Tool) => tool === activeTool && !isCropping;
 
   return (
-    <>
-      <WindowHeader>
-        <Button
-          ref={saveButtonRef}
-          variant="ghost"
-          size="sm"
-          title={`Save as PNG ${SAVE_KEYS}`}
-          aria-label="Save as PNG"
-          disabled={!canExport}
-          onClick={onSave}
-        >
-          <Save />
-          Save
-        </Button>
-        <ActionButton
-          ref={copyButtonRef}
-          caption="Copy"
-          label="Copy the picture"
-          Icon={Copy}
-          disabled={!canExport}
-          action={{ doneCaption: "Copied", run: onCopy }}
-        />
-        <ShareButton
-          ref={shareButtonRef}
-          disabled={!canExport}
-          onShare={onShare}
-        />
-      </WindowHeader>
+    <header
+      data-tauri-drag-region={IS_MAC || undefined}
+      className="flex shrink-0 items-start gap-3 border-b px-3 pt-2 pb-2"
+    >
       <div
+        data-tauri-drag-region={IS_MAC || undefined}
         role="toolbar"
         aria-label="Drawing tools"
-        className="flex shrink-0 items-start justify-center gap-3 border-b bg-panel px-4 pb-2"
+        className="flex min-w-0 items-start gap-3 @max-3xl:flex-wrap @max-3xl:gap-y-2"
       >
         <div role="group" aria-label="Tool" className="flex gap-1">
           {TOOLS.map(({ tool, label, Icon }, index) => (
@@ -258,6 +237,33 @@ export function Toolbar({
           ))}
         </div>
       </div>
-    </>
+      <div className="ml-auto flex shrink-0 gap-1">
+        <Button
+          ref={saveButtonRef}
+          variant="ghost"
+          size="sm"
+          title={`Save as PNG ${SAVE_KEYS}`}
+          aria-label="Save as PNG"
+          disabled={!canExport}
+          onClick={onSave}
+        >
+          <Save />
+          <span className="@max-4xl:hidden">Save</span>
+        </Button>
+        <ActionButton
+          ref={copyButtonRef}
+          caption="Copy"
+          label="Copy the picture"
+          Icon={Copy}
+          disabled={!canExport}
+          action={{ doneCaption: "Copied", run: onCopy }}
+        />
+        <ShareButton
+          ref={shareButtonRef}
+          disabled={!canExport}
+          onShare={onShare}
+        />
+      </div>
+    </header>
   );
 }

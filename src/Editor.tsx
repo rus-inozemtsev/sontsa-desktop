@@ -7,8 +7,6 @@
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Selection
  */
-import { SettingsDialog } from "@/SettingsDialog";
-import { ShortcutsDialog } from "@/ShortcutsDialog";
 import {
   type MouseEvent,
   type PointerEvent,
@@ -18,7 +16,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { PanelLeft } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { type CanvasUpdate, toDataUrl } from "@/chat";
@@ -50,7 +47,6 @@ import { renderPng } from "@/png";
 import { OUTLINE_WIDTH, ShapeFrame } from "@/ShapeFrame";
 import { ShapeView } from "@/ShapeView";
 import { type ShareApp, uploadPicture } from "@/share";
-import { PICTURES_KEYS } from "@/shortcuts";
 import { SnapshotPanel } from "@/SnapshotPanel";
 import {
   closeScene,
@@ -71,6 +67,7 @@ import { useHistory } from "@/useHistory";
 import { useImageInput } from "@/useImageInput";
 import { type ArrowPress, useObjectKeys } from "@/useObjectKeys";
 import { useSidebar } from "@/useSidebar";
+import type { PointerPosition } from "@/useSnapshotDrag";
 import { useView } from "@/useView";
 import { DEFAULT_VIEW, fitView, isFitting, toScene, type View } from "@/view";
 import {
@@ -383,24 +380,43 @@ export function Editor() {
   }, []);
 
   /**
+   * Tells whether an image can become a layer of the open picture.
+   *
+   * - the canvas has shapes — it can
+   * - the canvas is empty — only a saved picture can, if the canvas has not been saved yet
+   */
+  function canAddLayer(isSnapshot: boolean) {
+    const current = currentRef.current;
+    return (
+      current.shapes.length > 0 || (isSnapshot && current.scene.id === null)
+    );
+  }
+
+  /**
    * Adds an image.
    *
    * - waits until the last picture is restored
    * - loads the image to get its size in screen points
    * - new picture or an empty canvas — opens the image as a new picture
-   * - otherwise — adds it as a new layer in the center of the visible part of the scene
+   * - otherwise — adds it as a new layer at the given point or in the center of the visible part of the scene
    * - if it does not fit into the canvas — shows the whole image
    */
-  async function addImage(url: string, isNewPicture: boolean) {
+  async function addImage(
+    url: string,
+    isNewPicture: boolean,
+    { point, scale }: { point?: Point; scale?: number } = {},
+  ) {
     await restoreLastScene().catch(() => null);
     const image = await loadImage(url);
-    const pixelScale = await getPixelScale(url);
+    const pixelScale = scale ?? (await getPixelScale(url));
     const source = { width: image.naturalWidth, height: image.naturalHeight };
     const width = source.width / pixelScale;
     const height = source.height / pixelScale;
     const canvas = canvasRef.current!.getBoundingClientRect();
-    const isNewScene = isNewPicture || currentRef.current.shapes.length === 0;
-    const center = isNewScene ? { x: 0, y: 0 } : toScene(view, getCenter());
+    const isNewScene = isNewPicture || !canAddLayer(scale !== undefined);
+    const center = isNewScene
+      ? { x: 0, y: 0 }
+      : (point ?? toScene(view, getCenter()));
     const box = {
       x: center.x - width / 2,
       y: center.y - height / 2,
@@ -432,6 +448,36 @@ export function Editor() {
   }
 
   useImageInput(addImage);
+
+  /**
+   * Adds a saved picture to the open one as a new layer. The saved picture does not change.
+   *
+   * - takes the focus from the list and finishes the text input
+   * - renders the saved picture with its marks to one image
+   * - adds the image under the pointer or in the center
+   * - shows a message if it fails
+   */
+  async function addSnapshot(id: string, position?: PointerPosition) {
+    const point = position && toScene(view, toCanvas(position));
+    finishTextInput();
+    sidebar.closeOverlay();
+    try {
+      const { current } = currentRef;
+      const isOpen = id === current.scene.id;
+      const source = isOpen ? current : await loadScene(id);
+      const frame = getPictureFrame(source.shapes);
+      const picture = await renderPng(source.shapes, frame);
+      if (!isOpen) {
+        closeScene(source.scene);
+      }
+      const url = URL.createObjectURL(
+        new Blob([picture], { type: "image/png" }),
+      );
+      await addImage(url, false, { point, scale: frame.scale });
+    } catch (error) {
+      await showError(error, "Failed to add the picture");
+    }
+  }
 
   /** Returns the answer of the chat that made the last change, once. */
   function takeChatTurn() {
@@ -1072,155 +1118,148 @@ export function Editor() {
   }
 
   return (
-    <div className="flex h-screen flex-col">
-      <Toolbar
-        copyButtonRef={copyButtonRef}
-        tool={tool}
-        color={color}
-        canExport={shapes.length > 0}
-        canCrop={croppable !== undefined}
-        isCropping={cropDraft !== null}
-        onToolChange={handleToolChange}
-        onColorChange={handleColorChange}
-        onCrop={handleCrop}
-        onSave={handleSave}
-        onCopy={handleCopy}
-        onShare={handleShare}
+    <div className="relative flex h-screen">
+      <SnapshotPanel
+        isWide={sidebar.isWide}
+        canCreate={canCreate}
+        onToggle={sidebar.toggle}
+        onCreate={startNewScene}
+        onOpen={openSnapshot}
+        onAdd={addSnapshot}
+        onDelete={handleSnapshotDelete}
       />
-      <div className="relative flex min-h-0 flex-1">
-        <SnapshotPanel
-          isOpen={sidebar.isOpen}
-          canCreate={canCreate}
-          onToggle={sidebar.toggle}
-          onCreate={startNewScene}
-          onOpen={openSnapshot}
-          onDelete={handleSnapshotDelete}
+      <main className="@container my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-panel border bg-panel">
+        <Toolbar
+          copyButtonRef={copyButtonRef}
+          tool={tool}
+          color={color}
+          canExport={shapes.length > 0}
+          canCrop={croppable !== undefined}
+          isCropping={cropDraft !== null}
+          onToolChange={handleToolChange}
+          onColorChange={handleColorChange}
+          onCrop={handleCrop}
+          onSave={handleSave}
+          onCopy={handleCopy}
+          onShare={handleShare}
         />
-        <div
-          ref={canvasRef}
-          className="relative min-w-0 flex-1 overflow-hidden bg-canvas"
-        >
-          <svg
-            ref={svgRef}
-            aria-label="Editor"
-            className={`size-full touch-none will-change-transform select-none ${cursor}`}
-            onPointerDownCapture={handlePointerDownCapture}
-            onPointerDown={handleScenePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            onClick={handleClick}
-            onDoubleClick={handleDoubleClick}
-            onDragStart={(event) => event.preventDefault()}
+        <div className="relative flex min-h-0 flex-1">
+          <div
+            ref={canvasRef}
+            className="relative min-w-0 flex-1 overflow-hidden bg-canvas"
+            data-canvas
           >
-            <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
-              {visibleShapes.map((shape) => (
-                <g
-                  key={shape.id}
-                  className={
-                    isSelecting && !isSpaceHeld ? "cursor-move" : undefined
-                  }
-                  onPointerDown={(event) =>
-                    handleShapePointerDown(event, shape)
-                  }
-                  onClick={(event) => handleShapeClick(event, shape)}
-                >
-                  <ShapeView shape={shape} />
-                </g>
-              ))}
-              {selected && (
-                <ShapeFrame
-                  shape={selected}
-                  zoom={view.zoom}
-                  onHandlePointerDown={(event, handle) =>
-                    startDrag(event, {
-                      type: "resize",
-                      shape: selected,
-                      handle,
-                      isNew: false,
-                    })
-                  }
-                />
-              )}
-              {isSceneSelected && (
-                <rect
-                  {...getBounds(shapes)}
-                  pointerEvents="none"
-                  className="fill-blue-500/10 stroke-blue-500"
-                  strokeWidth={OUTLINE_WIDTH / view.zoom}
-                />
-              )}
-              {cropDraft && (
-                <CropOverlay
-                  draft={cropDraft}
-                  zoom={view.zoom}
-                  isSpaceHeld={isSpaceHeld}
-                  onFramePointerDown={(event) =>
-                    handleFramePointerDown(event, cropDraft.frame)
-                  }
-                  onHandlePointerDown={(event, handle) =>
-                    startCropDrag(event, cropDraft.frame, handle)
-                  }
-                />
-              )}
-            </g>
-          </svg>
-          {shapes.length === 0 && !textDraft && <EmptyHint />}
-          {textDraft && (
-            <TextField
-              key={textDraft.id}
-              draft={textDraft}
-              view={view}
-              color={color}
-              onCommit={(text) => commitText(textDraft, text)}
-            />
-          )}
-          {cropDraft && (
-            <CropBar
-              onReset={() =>
-                setCropDraft({
-                  ...cropDraft,
-                  frame: getFrame(getUncropped(cropDraft.image)),
-                })
-              }
-              onCancel={() => setCropDraft(null)}
-              onApply={() => applyCrop(cropDraft)}
-            />
-          )}
-          <div className="absolute bottom-4 left-4 flex gap-2">
-            {!sidebar.isOpen && (
+            <svg
+              ref={svgRef}
+              aria-label="Editor"
+              className={`size-full touch-none will-change-transform select-none ${cursor}`}
+              onPointerDownCapture={handlePointerDownCapture}
+              onPointerDown={handleScenePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              onClick={handleClick}
+              onDoubleClick={handleDoubleClick}
+              onDragStart={(event) => event.preventDefault()}
+            >
+              <g
+                transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}
+              >
+                {visibleShapes.map((shape) => (
+                  <g
+                    key={shape.id}
+                    className={
+                      isSelecting && !isSpaceHeld ? "cursor-move" : undefined
+                    }
+                    onPointerDown={(event) =>
+                      handleShapePointerDown(event, shape)
+                    }
+                    onClick={(event) => handleShapeClick(event, shape)}
+                  >
+                    <ShapeView shape={shape} />
+                  </g>
+                ))}
+                {selected && (
+                  <ShapeFrame
+                    shape={selected}
+                    zoom={view.zoom}
+                    onHandlePointerDown={(event, handle) =>
+                      startDrag(event, {
+                        type: "resize",
+                        shape: selected,
+                        handle,
+                        isNew: false,
+                      })
+                    }
+                  />
+                )}
+                {isSceneSelected && (
+                  <rect
+                    {...getBounds(shapes)}
+                    pointerEvents="none"
+                    className="fill-blue-500/10 stroke-blue-500"
+                    strokeWidth={OUTLINE_WIDTH / view.zoom}
+                  />
+                )}
+                {cropDraft && (
+                  <CropOverlay
+                    draft={cropDraft}
+                    zoom={view.zoom}
+                    isSpaceHeld={isSpaceHeld}
+                    onFramePointerDown={(event) =>
+                      handleFramePointerDown(event, cropDraft.frame)
+                    }
+                    onHandlePointerDown={(event, handle) =>
+                      startCropDrag(event, cropDraft.frame, handle)
+                    }
+                  />
+                )}
+              </g>
+            </svg>
+            {shapes.length === 0 && !textDraft && <EmptyHint />}
+            {textDraft && (
+              <TextField
+                key={textDraft.id}
+                draft={textDraft}
+                view={view}
+                color={color}
+                onCommit={(text) => commitText(textDraft, text)}
+              />
+            )}
+            {cropDraft && (
+              <CropBar
+                onReset={() =>
+                  setCropDraft({
+                    ...cropDraft,
+                    frame: getFrame(getUncropped(cropDraft.image)),
+                  })
+                }
+                onCancel={() => setCropDraft(null)}
+                onApply={() => applyCrop(cropDraft)}
+              />
+            )}
+            <div className="absolute bottom-4 left-4 flex gap-2">
               <Button
                 variant="outline"
-                size="icon"
-                title={`Recent pictures ${PICTURES_KEYS}`}
-                aria-label="Recent pictures"
-                onClick={sidebar.toggle}
+                size="sm"
+                title="Show the actual size"
+                className="tabular-nums"
+                onClick={showActualSize}
               >
-                <PanelLeft />
+                {Math.round(view.zoom * 100)}%
               </Button>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              title="Show the actual size"
-              className="tabular-nums"
-              onClick={showActualSize}
-            >
-              {Math.round(view.zoom * 100)}%
-            </Button>
-            <SettingsDialog />
-            <ShortcutsDialog />
+            </div>
           </div>
+          <ChatPanel
+            shapes={shapes}
+            getCanvas={getCanvas}
+            actions={{
+              editText: editTextFromChat,
+              moveObject: moveObjectFromChat,
+            }}
+          />
         </div>
-        <ChatPanel
-          shapes={shapes}
-          getCanvas={getCanvas}
-          actions={{
-            editText: editTextFromChat,
-            moveObject: moveObjectFromChat,
-          }}
-        />
-      </div>
+      </main>
     </div>
   );
 }

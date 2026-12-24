@@ -5,52 +5,52 @@
 import { useEffect, useState } from "react";
 
 /** Key of the stored state of the panel. */
-const HIDDEN_KEY = "pictures-hidden";
+const COMPACT_KEY = "sidebar-compact";
 
-/** Tells whether the panel has its own space in the window. Matches the `lg` breakpoint of the styles. */
+/** Tells whether the wide panel has its own space in the window. Matches the `lg` breakpoint of the styles. */
 const wideWindow = matchMedia("(min-width: 64rem)");
 
-/** Tells whether the panel is shown until the user opens or closes it. */
-function isShownByDefault() {
-  return wideWindow.matches && localStorage.getItem(HIDDEN_KEY) === null;
+/** Tells whether the panel is wide until the user changes it. */
+function isWideByDefault() {
+  return wideWindow.matches && localStorage.getItem(COMPACT_KEY) === null;
 }
 
 /**
- * Controls the visibility of the panel at the left edge of the window.
+ * Controls the width of the panel at the left edge of the window.
  *
  * - wide window — remembers the choice of the user
- * - narrow window — hides the panel until the user opens it over the canvas
- * - `closeOverlay` hides the panel only in a narrow window
+ * - narrow window — keeps the panel compact until the user opens it over the canvas
+ * - `closeOverlay` makes the panel compact only in a narrow window
  */
 export function useSidebar() {
-  const [isOpen, setIsOpen] = useState(isShownByDefault);
+  const [isWide, setIsWide] = useState(isWideByDefault);
 
   useEffect(() => {
-    const update = () => setIsOpen(isShownByDefault());
+    const update = () => setIsWide(isWideByDefault());
     wideWindow.addEventListener("change", update);
     return () => wideWindow.removeEventListener("change", update);
   }, []);
 
-  /** Shows or hides the panel. */
+  /** Switches the panel between the wide and the compact form. */
   function toggle() {
-    const isShown = !isOpen;
-    setIsOpen(isShown);
+    const isNextWide = !isWide;
+    setIsWide(isNextWide);
     if (!wideWindow.matches) {
       return;
     }
-    if (isShown) {
-      localStorage.removeItem(HIDDEN_KEY);
+    if (isNextWide) {
+      localStorage.removeItem(COMPACT_KEY);
     } else {
-      localStorage.setItem(HIDDEN_KEY, "true");
+      localStorage.setItem(COMPACT_KEY, "true");
     }
   }
 
-  /** Hides the panel if it covers the canvas. */
+  /** Makes the panel compact if it covers the canvas. */
   function closeOverlay() {
     if (!wideWindow.matches) {
-      setIsOpen(false);
+      setIsWide(false);
     }
   }
 
-  return { isOpen, toggle, closeOverlay };
+  return { isWide, toggle, closeOverlay };
 }

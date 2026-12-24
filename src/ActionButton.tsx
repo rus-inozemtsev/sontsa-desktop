@@ -91,7 +91,7 @@ export function ActionButton({
       onClick={() => run(action)}
     >
       {icon}
-      {doneCaption ?? caption}
+      <span className="@max-4xl:hidden">{doneCaption ?? caption}</span>
     </Button>
   );
 

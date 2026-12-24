@@ -1,8 +1,3 @@
-/**
- * @see https://react.dev/reference/react/useState
- */
-import { useState } from "react";
-import { Keyboard } from "lucide-react";
 import { Key } from "@/Key";
 import { useSettings } from "@/settings";
 import {
@@ -11,24 +6,17 @@ import {
   isHelpShortcut,
   SHORTCUT_GROUPS,
 } from "@/shortcuts";
-import { WindowDialog } from "@/WindowDialog";
+import { type DialogState, WindowDialog } from "@/WindowDialog";
 
-/** Renders the button that opens the list of keyboard shortcuts, first the global ones. */
-export function ShortcutsDialog() {
-  const [isOpen, setIsOpen] = useState(false);
+/** Renders the list of keyboard shortcuts, first the global ones. */
+export function ShortcutsDialog(state: DialogState) {
   const { shortcuts } = useSettings();
   const groups = [
     { title: "In any app", hints: getGlobalHints(shortcuts, GLOBAL_ACTIONS) },
     ...SHORTCUT_GROUPS,
   ];
   return (
-    <WindowDialog
-      title="Keys"
-      Icon={Keyboard}
-      isOpen={isOpen}
-      onOpenChange={setIsOpen}
-      isShortcut={isHelpShortcut}
-    >
+    <WindowDialog {...state} title="Keys" isShortcut={isHelpShortcut}>
       <div className="-mb-8 columns-2 gap-x-8">
         {groups.map(({ title, hints }) => (
           <section key={title} className="break-inside-avoid pb-8">

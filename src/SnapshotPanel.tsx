@@ -12,13 +12,16 @@ import {
   useState,
 } from "react";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { PanelLeftClose, Plus } from "lucide-react";
+import { Check, PanelLeft, Plus, Undo2 } from "lucide-react";
+import { AccountMenu } from "@/AccountMenu";
 import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
-import { isCommandHeld } from "@/platform";
+import { IS_MAC, isCommandHeld } from "@/platform";
 import { NEW_KEYS, PICTURES_KEYS } from "@/shortcuts";
 import { groupByDay } from "@/snapshotGroups";
 import { SnapshotItem } from "@/SnapshotItem";
+import type { PointerPosition } from "@/useSnapshotDrag";
+import { WindowHeader } from "@/WindowHeader";
 import {
   cleanSnapshots,
   deleteSnapshot,
@@ -50,30 +53,34 @@ const STEPS: Record<string, number> = {
 type DeletedSnapshot = { id: string; wasOpen: boolean };
 
 type SnapshotPanelProps = {
-  isOpen: boolean;
+  isWide: boolean;
   canCreate: boolean;
   onToggle: () => void;
   onCreate: () => void;
   onOpen: (id: string) => void;
+  onAdd: (id: string, position?: PointerPosition) => void;
   onDelete: (id: string) => void;
 };
 
 /**
- * Renders the list of the saved pictures.
+ * Renders the side panel with the saved pictures and the menu of the profile.
  *
+ * - wide form — shows large pictures with their times and buttons
+ * - compact form — shows small pictures and the avatar
  * - groups the pictures by day from the newest to the oldest
- * - moves the focus with the arrow keys, opens, pins and deletes the focused picture and copies its link
+ * - moves the focus with the arrow keys, opens, pins and deletes the focused picture, adds it to the canvas and copies its link
  * - restores deleted pictures for a limited time and erases them after it
  * - removes the expired pictures at the start and at a regular interval
- * - Command or Control with B — shows or hides the list and moves the focus to it
+ * - Command or Control with B — makes the panel wide or compact and moves the focus to the wide list
  * - Escape — returns the focus to the canvas
  */
 export function SnapshotPanel({
-  isOpen,
+  isWide,
   canCreate,
   onToggle,
   onCreate,
   onOpen,
+  onAdd,
   onDelete,
 }: SnapshotPanelProps) {
   const { snapshots, openId } = useSnapshots();
@@ -81,6 +88,7 @@ export function SnapshotPanel({
   const isFocusRequestedRef = useRef(false);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<DeletedSnapshot[]>([]);
+  const [addedId, setAddedId] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
 
   /** Picture that the Tab key reaches: the focused one, the open one or the first one. */
@@ -108,7 +116,7 @@ export function SnapshotPanel({
       }
       event.preventDefault();
       if (!event.repeat) {
-        isFocusRequestedRef.current = !isOpen;
+        isFocusRequestedRef.current = !isWide;
         onToggle();
       }
     },
@@ -122,7 +130,7 @@ export function SnapshotPanel({
   }, []);
 
   const focusList = useEffectEvent(() => {
-    if (isOpen && isFocusRequestedRef.current) {
+    if (isWide && isFocusRequestedRef.current) {
       getButton(reachable?.id)?.focus();
     }
     isFocusRequestedRef.current = false;
@@ -130,7 +138,7 @@ export function SnapshotPanel({
 
   useEffect(() => {
     focusList();
-  }, [isOpen]);
+  }, [isWide]);
 
   const showOpenPicture = useEffectEvent(() =>
     getButton(openId ?? undefined)?.scrollIntoView({ block: "nearest" }),
@@ -138,7 +146,7 @@ export function SnapshotPanel({
 
   useEffect(() => {
     showOpenPicture();
-  }, [openId, isOpen]);
+  }, [openId, isWide]);
 
   useEffect(() => {
     const clean = () =>
@@ -170,6 +178,12 @@ export function SnapshotPanel({
     const timer = setTimeout(() => setIsCopied(false), COPIED_DURATION);
     return () => clearTimeout(timer);
   }, [isCopied]);
+
+  /** Adds a picture to the canvas and marks it in the list for a short time. */
+  function handleAdd(id: string, position?: PointerPosition) {
+    setAddedId(id);
+    onAdd(id, position);
+  }
 
   /** Copies the link to a shared picture. */
   async function handleCopyLink({ link }: Snapshot) {
@@ -239,6 +253,7 @@ export function SnapshotPanel({
    * - Command or Control with Z — restores the last deleted picture
    * - Escape — moves the focus away
    * - arrow keys, Home and End — move the focus in the list
+   * - A — adds the focused picture to the canvas
    * - P, L and Delete — change the focused picture
    * - keeps the handled keys away from the canvas
    */
@@ -278,6 +293,10 @@ export function SnapshotPanel({
       if (!event.repeat) {
         handleDelete(snapshot);
       }
+    } else if (event.code === "KeyA") {
+      if (!event.repeat) {
+        handleAdd(snapshot.id);
+      }
     } else if (event.code === "KeyP") {
       handlePin(snapshot);
     } else if (event.code === "KeyL") {
@@ -289,78 +308,115 @@ export function SnapshotPanel({
     event.stopPropagation();
   }
 
-  if (!isOpen) {
-    return null;
-  }
+  const toggleTitle = isWide ? "Make the panel compact" : "Make the panel wide";
+
   return (
-    <aside
-      aria-label="Recent pictures"
-      className="flex w-sidebar shrink-0 flex-col border-r bg-panel max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-10 max-lg:bg-surface max-lg:shadow-lg"
-      onKeyDown={handleKeyDown}
-    >
-      <header className="flex items-center border-b py-1 pr-1 pl-4">
-        <h2 className="mr-auto font-medium">Recent pictures</h2>
-        <Button
-          variant="ghost"
-          size="icon"
-          title={`New canvas ${NEW_KEYS}`}
-          aria-label="New canvas"
-          disabled={!canCreate}
-          onClick={onCreate}
-        >
-          <Plus />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          title={`Hide the list ${PICTURES_KEYS}`}
-          aria-label="Hide the list"
-          onClick={onToggle}
-        >
-          <PanelLeftClose />
-        </Button>
-      </header>
-      <div
-        ref={listRef}
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2"
+    <div className={isWide ? "w-58 shrink-0 max-lg:w-22" : "w-22 shrink-0"}>
+      <aside
+        className={`flex h-full flex-col gap-1 px-2 pb-3 ${isWide ? "w-58 max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-10 max-lg:rounded-r-panel max-lg:border-r max-lg:bg-surface max-lg:shadow-lg" : ""} ${IS_MAC ? "" : "pt-2"}`}
       >
-        {snapshots.length === 0 && (
-          <p className="m-auto max-w-48 text-center text-balance text-muted">
-            Your pictures are kept here, on this computer only
-          </p>
-        )}
-        {groupByDay(snapshots, new Date()).map(({ title, snapshots }) => (
-          <section key={title}>
-            <h3 className="px-2 pt-1 pb-1.5 text-xs text-muted">{title}</h3>
-            <ul className="flex flex-col gap-1">
-              {snapshots.map((snapshot) => (
-                <SnapshotItem
-                  key={snapshot.id}
-                  snapshot={snapshot}
-                  isOpen={snapshot.id === openId}
-                  isReachable={snapshot === reachable}
-                  onFocus={() => setFocusedId(snapshot.id)}
-                  onOpen={() => onOpen(snapshot.id)}
-                  onCopyLink={() => handleCopyLink(snapshot)}
-                  onPin={() => handlePin(snapshot)}
-                  onDelete={() => handleDelete(snapshot)}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-      <div role="status">
-        {deleted.length > 0 && (
-          <div className="flex items-center justify-between border-t py-1 pr-1 pl-4">
-            Deleted
-            <Button variant="ghost" size="sm" onClick={handleRestore}>
-              Undo
+        <WindowHeader hasName={isWide} />
+        <section
+          aria-label="Recent pictures"
+          className="flex min-h-0 flex-1 flex-col gap-1"
+          onKeyDown={handleKeyDown}
+        >
+          <header
+            className={`flex shrink-0 items-center px-1 ${isWide ? "gap-2" : ""}`}
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              title={`${toggleTitle} ${PICTURES_KEYS}`}
+              aria-label={toggleTitle}
+              aria-expanded={isWide}
+              className="aria-expanded:bg-transparent aria-expanded:hover:bg-hover"
+              onClick={onToggle}
+            >
+              <PanelLeft />
             </Button>
+            {isWide && (
+              <h2 className="mr-auto truncate font-medium">Pictures</h2>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              title={`New canvas ${NEW_KEYS}`}
+              aria-label="New canvas"
+              disabled={!canCreate}
+              onClick={onCreate}
+            >
+              <Plus />
+            </Button>
+          </header>
+          <div
+            ref={listRef}
+            className={`flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none] ${isWide ? "gap-4" : "gap-3 pt-1"}`}
+          >
+            {snapshots.length === 0 && isWide && (
+              <p className="m-auto max-w-48 text-center text-balance text-muted">
+                Your pictures are kept here, on this computer only
+              </p>
+            )}
+            {groupByDay(snapshots, new Date()).map(({ title, snapshots }) => (
+              <section key={title} aria-label={title}>
+                {isWide && (
+                  <h3 className="px-2 pt-1 pb-1.5 text-xs text-faint">
+                    {title}
+                  </h3>
+                )}
+                <ul className="flex flex-col gap-1">
+                  {snapshots.map((snapshot) => (
+                    <SnapshotItem
+                      key={snapshot.id}
+                      snapshot={snapshot}
+                      isWide={isWide}
+                      isOpen={snapshot.id === openId}
+                      isReachable={snapshot === reachable}
+                      onFocus={() => setFocusedId(snapshot.id)}
+                      isBlinking={snapshot.id === addedId}
+                      onOpen={() => onOpen(snapshot.id)}
+                      onDrop={(position) => handleAdd(snapshot.id, position)}
+                      onBlinkEnd={() => setAddedId(null)}
+                      onCopyLink={() => handleCopyLink(snapshot)}
+                      onPin={() => handlePin(snapshot)}
+                      onDelete={() => handleDelete(snapshot)}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
-        )}
-        {isCopied && <p className="border-t px-4 py-2.5">Link copied</p>}
-      </div>
-    </aside>
+          <div role="status" className={isWide ? "px-2" : "mx-auto"}>
+            {deleted.length > 0 &&
+              (isWide ? (
+                <div className="flex items-center justify-between">
+                  Deleted
+                  <Button variant="ghost" size="sm" onClick={handleRestore}>
+                    Undo
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  title="Restore the deleted picture"
+                  aria-label="Restore the deleted picture"
+                  onClick={handleRestore}
+                >
+                  <Undo2 />
+                </Button>
+              ))}
+            {isCopied &&
+              (isWide ? (
+                <p className="py-1.5">Link copied</p>
+              ) : (
+                <Check aria-label="Link copied" className="my-2 size-4" />
+              ))}
+          </div>
+        </section>
+        <AccountMenu isWide={isWide} />
+      </aside>
+    </div>
   );
 }
