@@ -47,7 +47,7 @@ strip = true
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 base64 = "0.23"
-plotno-desktop = { git = "https://github.com/rus-inozemtsev/plotno-desktop", tag = "v0.1.1" }
+plotno-desktop = { git = "https://github.com/rus-inozemtsev/plotno-desktop", tag = "v0.1.2" }
 plotno-updater = { git = "https://github.com/rus-inozemtsev/plotno-updater", tag = "v0.1.0" }
 tauri-plugin-autostart = "2"
 tauri-plugin-window-state = "2"
