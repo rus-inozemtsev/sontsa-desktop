@@ -1,16 +1,4 @@
-# @see https://bun.sh/docs/bundler/fullstack
-
-[serve.static]
-plugins = ["bun-plugin-tailwind"]
-
 # @see https://bun.sh/docs/lint
-# @see https://bun.sh/docs/format
-
-[lint]
-ignorePatterns = ["src/components/ui/"]
 
 [lint.rules]
 curly = "error"
-
-[fmt]
-ignorePatterns = ["src/components/ui/"]

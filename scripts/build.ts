@@ -1,22 +1,23 @@
 /**
  * Builds the interface for the release.
  *
+ * - installs the dependencies of the interface
+ * - builds its static files in the neighboring repository
  * - clears the output folder
- * - bundles the page with its styles and fonts
+ * - copies the page with its scripts, styles and fonts
  *
- * @see https://bun.sh/docs/bundler
- * @see https://bun.sh/docs/bundler/html-static
+ * @see https://nextjs.org/docs/app/guides/static-exports
+ * @see https://bun.sh/docs/runtime/shell
  */
+import { join } from "node:path";
 import { $ } from "bun";
-import tailwind from "bun-plugin-tailwind";
+import { WEB_DIR } from "./interface";
 
 const OUTPUT_DIR = "dist";
 
-await $`rm -rf ${OUTPUT_DIR}`;
-await Bun.build({
-  entrypoints: ["index.html"],
-  outdir: OUTPUT_DIR,
-  minify: true,
-  define: { "process.env.NODE_ENV": '"production"' },
-  plugins: [tailwind],
-});
+await $`bun install --frozen-lockfile`.cwd(WEB_DIR);
+await $`bun run build:desktop`.cwd(WEB_DIR);
+await $`rm -rf ${OUTPUT_DIR} && mkdir ${OUTPUT_DIR}`;
+for (const name of ["index.html", "_next"]) {
+  await $`cp -R ${join(WEB_DIR, "desktop", name)} ${OUTPUT_DIR}`;
+}

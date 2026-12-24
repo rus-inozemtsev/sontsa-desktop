@@ -1,15 +1,18 @@
 # Sontsa
 
-A desktop app that takes screenshots, marks them up and shares them. It is built with [Tauri](https://v2.tauri.app), React and TypeScript.
+A desktop app that takes screenshots, marks them up and shares them. It is built with [Tauri](https://v2.tauri.app). This repository holds the native part. The interface is in the folder `web/editor` of the [site repository](https://github.com/rus-inozemtsev/sontsa), which also shows it in the browser at <https://sontsa.plotno.by/app>.
 
 ## Development
 
+Clone both repositories into one folder: this one takes the interface from `../sontsa/web`.
+
 ```bash
 bun install
+bun install --cwd ../sontsa/web
 bun run tauri dev
 ```
 
-[Bun](https://bun.sh/docs/bundler/fullstack) bundles the interface: `scripts/dev.ts` serves it during development and `scripts/build.ts` builds it for the release. The development server uses the port from `src-tauri/tauri.conf.json` and stops with an error if this port is busy.
+[Next.js](https://nextjs.org/docs/app/guides/static-exports) builds the interface: `scripts/dev.ts` starts its development server on the port from `src-tauri/tauri.conf.json`, and `scripts/build.ts` copies its static export to `dist` for the release.
 
 ## Code Checks
 
@@ -22,17 +25,12 @@ The linter, the formatter and the type checker are built into [Bun](https://bun.
 | `bun fmt`         | Formats all files                                           |
 | `bun fmt --check` | Lists files that are not formatted and does not change them |
 | `bun check`       | Checks the types                                            |
-| `bun test`        | Runs the tests                                              |
+| `cargo fmt`       | Formats the native part, run it in `src-tauri`              |
+| `cargo test`      | Runs the tests of the native part, run it in `src-tauri`    |
 
-Run all checks:
+[Husky](https://typicode.github.io/husky/) runs the checks except for the tests before each commit and stops the commit if one of them fails. `bun install` turns the hook on, and the checks themselves are in `.husky/pre-commit`.
 
-```bash
-bun lint && bun fmt --check && bun check && bun test
-```
-
-[Husky](https://typicode.github.io/husky/) runs the same checks before each commit and stops the commit if one of them fails. `bun install` turns the hook on, and the checks themselves are in `.husky/pre-commit`.
-
-The rules and the ignored files are set in `bunfig.toml`.
+The rules are set in `bunfig.toml`. The interface has its own checks in its repository.
 
 ## Release
 
@@ -76,9 +74,10 @@ bun run release patch
 
 Use `minor`, `major` or an exact version instead of `patch` when needed. The command:
 
-- checks that the GitHub CLI is signed in, and that the release settings and the folder of the extension exist
+- checks that the GitHub CLI is signed in, that the release settings and the folders of the extension and of the site exist, and that all changes of the interface are committed
 - increases the version in `package.json`, which is the version of the app
 - builds the extension for Safari from `../sontsa-extension`
+- builds the interface from `../sontsa/web`
 - builds the app for macOS, signs it and sends the app and the installer to Apple for notarization
 - commits the new version and creates a `v<version>` tag
 - pushes the commit and the tag to GitHub
@@ -107,7 +106,7 @@ The updates come from the shared library [plotno-updater](https://github.com/rus
 - The app remembers the size and the position of the window
 - The panel at the left edge holds the recent pictures and the menu of the profile. The button at its top makes it compact: small pictures and the avatar stay
 
-The colors and sizes come from `src/plotno.css`, which is shared by all plotno products. Do not change this copy.
+The colors and sizes come from `web/app/plotno.css` of the site repository, which is shared by all plotno products. Do not change this copy.
 
 ## Settings
 
@@ -162,7 +161,7 @@ Each picture has its own folder in `snapshots` in the local data folder of the a
 | `marks.json`                 | The version of the format, the dates, the link, the pin and all objects with their positions and crops |
 | `thumb.webp`                 | The thumbnail. The app renders it again after a change and when it restores the picture at the start   |
 
-There is no database: the list is built from the folders. The code is in `src-tauri/src/snapshots.rs` and `src/snapshots.ts`. The retention period is in `snapshots.json` in the configuration folder of the app.
+There is no database: the list is built from the folders. The code is in `src-tauri/src/snapshots.rs`, and in `web/editor/snapshots.ts` of the site repository. The retention period is in `snapshots.json` in the configuration folder of the app.
 
 ## Installation on macOS
 
