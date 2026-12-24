@@ -187,7 +187,7 @@ export function Toolbar({
       className="flex shrink-0 items-start justify-center gap-3 border-b px-4 py-2"
     >
       <div role="group" aria-label="Picture" className="flex gap-1">
-        <WithCaption caption={`${TOOL_MODIFIER}S`} className="w-14">
+        <WithCaption caption={`${TOOL_MODIFIER}S`} className="w-16">
           <Button
             ref={saveButtonRef}
             variant="ghost"

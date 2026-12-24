@@ -22,7 +22,7 @@ export function WithCaption({
   return (
     <div className={cn("flex min-w-8 flex-col items-center gap-1", className)}>
       <div className="flex h-8 items-center">{children}</div>
-      <span className="text-[10px] leading-none text-muted-foreground">
+      <span className="text-xs leading-none whitespace-nowrap text-muted-foreground">
         {caption}
       </span>
     </div>

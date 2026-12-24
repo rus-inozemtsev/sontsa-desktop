@@ -96,7 +96,7 @@ export function ActionButton({
   );
 
   return (
-    <WithCaption caption={doneCaption ?? caption} className="w-14">
+    <WithCaption caption={doneCaption ?? caption} className="w-16">
       {menu.length === 0 ? (
         button
       ) : (

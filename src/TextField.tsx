@@ -47,7 +47,7 @@ export function TextField({ draft, view, color, onCommit }: TextFieldProps) {
           event.currentTarget.blur();
         }
       }}
-      className="absolute resize-none overflow-hidden whitespace-pre outline-none"
+      className="absolute resize-none font-canvas overflow-hidden whitespace-pre outline-none"
       style={{
         left: view.x + start.x * view.zoom,
         top: view.y + start.y * view.zoom,

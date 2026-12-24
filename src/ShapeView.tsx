@@ -101,7 +101,7 @@ export function ShapeView({ shape }: { shape: Shape }) {
           <text
             fill={shape.color}
             fontSize={getFontSize(shape)}
-            className="whitespace-pre"
+            className="font-canvas whitespace-pre"
           >
             {lines.map((line, index) => (
               <tspan

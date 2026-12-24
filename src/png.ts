@@ -2,6 +2,7 @@
  * @see https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Path2D/Path2D
  */
+import { getCanvasFont } from "@/canvasFont";
 import { loadImage } from "@/image";
 import { getPictureFrame, type PictureFrame } from "@/pictureFrame";
 import {
@@ -52,7 +53,7 @@ function drawText(
   const { x, y, height } = getBox(shape);
   const lines = shape.text.split("\n");
   const lineHeight = height / lines.length;
-  context.font = `${getFontSize(shape)}px ${getComputedStyle(document.body).fontFamily}`;
+  context.font = getCanvasFont(getFontSize(shape));
   context.textBaseline = "middle";
   context.fillStyle = shape.color;
   lines.forEach((line, index) => {
