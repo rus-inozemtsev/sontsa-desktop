@@ -2,7 +2,7 @@
 name = "sontsa"
 version = "0.1.0"
 description = "Screenshot editor"
-license = "Apache-2.0"
+license = "LicenseRef-PolyForm-Strict-1.0.0"
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

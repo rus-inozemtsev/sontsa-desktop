@@ -253,4 +253,4 @@ Undo covers all changes of the canvas, also the changes that the chat made: all 
 
 ## License
 
-The code is available under the [Apache License 2.0](LICENSE). You may read, change and distribute it if you keep the license and the [NOTICE](NOTICE) file with the link to the original source.
+[PolyForm Strict License 1.0.0](LICENSE).
