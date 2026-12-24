@@ -9,6 +9,10 @@
 //! @see https://docs.rs/tauri/latest/tauri/process/fn.current_binary.html
 //! @see https://ss64.com/mac/open.html
 
+#[cfg(desktop)]
+mod account;
+#[cfg(desktop)]
+mod callback;
 mod chat;
 mod clipboard;
 mod export;
@@ -206,6 +210,12 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(chat::ChatState::default())
         .invoke_handler(tauri::generate_handler![
+            #[cfg(desktop)]
+            account::get_account,
+            #[cfg(desktop)]
+            account::sign_in,
+            #[cfg(desktop)]
+            account::sign_out,
             activate,
             chat::is_chat_available,
             chat::is_chat_signed_in,
