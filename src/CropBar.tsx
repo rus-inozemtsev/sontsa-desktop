@@ -56,7 +56,7 @@ export function CropBar({ onReset, onCancel, onApply }: CropBarProps) {
         Cancel <kbd className="font-sans text-muted">Esc</kbd>
       </Button>
       <Button onClick={onApply}>
-        Crop <kbd className="font-sans opacity-70">Enter</kbd>
+        Crop <kbd className="font-sans">Enter</kbd>
       </Button>
     </div>
   );

@@ -226,7 +226,7 @@ export function UpdateBanner() {
           Later
         </Button>
         <Button disabled={isInstalling} onClick={handleRestart}>
-          Restart <kbd className="font-sans opacity-70">{UPDATE_KEYS}</kbd>
+          Restart <kbd className="font-sans">{UPDATE_KEYS}</kbd>
         </Button>
       </div>
     </div>

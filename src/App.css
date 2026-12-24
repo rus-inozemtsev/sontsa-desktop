@@ -8,6 +8,8 @@
 @import "./plotno.css";
 @import "@fontsource-variable/manrope";
 
+@custom-variant dark (&:where([data-theme="app-dark"] *));
+
 @font-face {
   font-family: "Commissioner";
   src: url("./fonts/commissioner.woff2") format("woff2");
@@ -20,6 +22,8 @@
   --font-canvas: "Manrope Variable", sans-serif;
   --color-canvas: var(--canvas);
   --color-panel: var(--panel);
+  --color-selected: var(--selected);
+  --color-faint: var(--faint);
 }
 
 :root {

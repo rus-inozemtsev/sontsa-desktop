@@ -221,6 +221,7 @@ export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
                 title="Send"
                 aria-label="Send"
                 disabled={!canSend}
+                className="disabled:bg-selected disabled:text-faint disabled:opacity-100"
                 onClick={handleSend}
               >
                 <ArrowUp />

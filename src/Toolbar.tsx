@@ -21,7 +21,7 @@ import {
   Type,
 } from "lucide-react";
 import { ActionButton } from "@/ActionButton";
-import { COLORS } from "@/colors";
+import { BLACK, COLORS } from "@/colors";
 import { Button } from "@/components/ui/button";
 import { IS_MAC, isCommandHeld } from "@/platform";
 import type { ShareApp } from "@/share";
@@ -257,7 +257,7 @@ export function Toolbar({
                 aria-pressed={value === color}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onColorChange(value)}
-                className="size-6 rounded-full border border-foreground/25 outline-offset-2 outline-foreground focus-visible:outline-2 aria-pressed:outline-2"
+                className={`size-6 rounded-full border border-foreground/25 outline-offset-2 outline-foreground focus-visible:outline-2 aria-pressed:outline-2 ${value === BLACK ? "dark:border-field" : ""}`}
                 style={{ backgroundColor: value }}
               />
             </WithCaption>
