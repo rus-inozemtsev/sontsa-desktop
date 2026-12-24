@@ -9,7 +9,9 @@ use core_graphics::{
     event::CGEvent,
     event_source::{CGEventSource, CGEventSourceStateID},
 };
-use tauri_plugin_global_shortcut::Code;
+use tauri::AppHandle;
+
+use crate::send_screenshot;
 
 /// Function that takes a screenshot and returns it as a data URL.
 pub type Capture = fn() -> Result<Option<String>, Box<dyn Error>>;
@@ -21,9 +23,9 @@ pub struct Mode {
     /// Name in the tray menu.
     pub label: &'static str,
     /// Key of the default global shortcut.
-    pub key: Code,
-    /// Function that takes the screenshot.
-    pub capture: Capture,
+    pub key: &'static str,
+    /// Takes the screenshot and sends it to the editor.
+    pub run: fn(&AppHandle),
 }
 
 /// All ways to take a screenshot, in the order of the tray menu.
@@ -31,20 +33,20 @@ pub static MODES: [Mode; 3] = [
     Mode {
         id: "area",
         label: "Capture an area",
-        key: Code::Digit8,
-        capture: capture_selected_area,
+        key: "Digit8",
+        run: |app| send_screenshot(app, capture_selected_area),
     },
     Mode {
         id: "window",
         label: "Capture a window",
-        key: Code::Digit9,
-        capture: capture_selected_window,
+        key: "Digit9",
+        run: |app| send_screenshot(app, capture_selected_window),
     },
     Mode {
         id: "screen",
         label: "Capture the screen",
-        key: Code::Digit0,
-        capture: capture_active_display,
+        key: "Digit0",
+        run: |app| send_screenshot(app, capture_active_display),
     },
 ];
 

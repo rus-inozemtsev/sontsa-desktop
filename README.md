@@ -165,7 +165,7 @@ There is no database: the list is built from the folders. The code is in `src-ta
 
 ## Installation on macOS
 
-The app helps to finish the installation. The code is in `src-tauri/src/installer.rs`, which is shared by all plotno apps: do not change this copy.
+The app helps to finish the installation. The installation, the sign-in and the global shortcuts come from [plotno-desktop](https://github.com/rus-inozemtsev/plotno-desktop), which all apps share. To take its new version, change the tag in `src-tauri/Cargo.toml`.
 
 - If it is opened from the disk image, it offers to move itself to **Applications**
 - If it is opened from **Applications** and its disk image is still attached, it offers to eject the image and to move the file to the Trash. After a refusal it does not ask again

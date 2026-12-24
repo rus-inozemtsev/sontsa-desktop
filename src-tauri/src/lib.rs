@@ -1,5 +1,5 @@
 //! @see https://v2.tauri.app/develop/calling-frontend/
-//! @see https://v2.tauri.app/plugin/global-shortcut/
+//! @see https://github.com/rus-inozemtsev/plotno-desktop
 //! @see https://v2.tauri.app/plugin/autostart/
 //! @see https://github.com/rus-inozemtsev/plotno-updater#use
 //! @see https://v2.tauri.app/plugin/window-state/
@@ -11,15 +11,11 @@
 
 #[cfg(desktop)]
 mod account;
-#[cfg(desktop)]
-mod callback;
 mod chat;
 mod clipboard;
 mod export;
 #[cfg(target_os = "macos")]
 mod help;
-#[cfg(target_os = "macos")]
-mod installer;
 #[cfg(target_os = "macos")]
 mod native_host;
 #[cfg(target_os = "macos")]
@@ -35,6 +31,10 @@ mod snapshots;
 #[cfg(target_os = "macos")]
 mod tray;
 
+#[cfg(target_os = "macos")]
+use plotno_desktop::installer;
+#[cfg(desktop)]
+use plotno_desktop::shortcuts;
 #[cfg(desktop)]
 use tauri::{AppHandle, Manager, RunEvent};
 #[cfg(desktop)]
@@ -264,12 +264,11 @@ pub fn run() {
                 if installer::move_to_applications(app, LANGUAGE) {
                     std::process::exit(0);
                 }
-                app.plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
                 app.plugin(tauri_plugin_autostart::init(
                     MacosLauncher::LaunchAgent,
                     Some(vec![settings::LOGIN_ARGUMENT]),
                 ))?;
-                settings::start(app);
+                shortcuts::start(app, &settings::SHORTCUTS)?;
                 #[cfg(target_os = "macos")]
                 if let Err(error) = native_host::register() {
                     eprintln!("Failed to register the app in Chrome: {error}");

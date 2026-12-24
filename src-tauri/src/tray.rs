@@ -1,7 +1,9 @@
+//! @see https://github.com/rus-inozemtsev/plotno-desktop
 //! @see https://v2.tauri.app/learn/system-tray/
 //! @see https://docs.rs/tauri/latest/tauri/menu/struct.MenuItemBuilder.html
 //! @see https://docs.rs/tauri/latest/tauri/tray/struct.TrayIconBuilder.html
 
+use plotno_desktop::shortcuts;
 use tauri::{
     AppHandle, Wry, include_image,
     menu::{Menu, MenuBuilder, MenuItem, MenuItemBuilder},
@@ -11,8 +13,7 @@ use tauri::{
 use crate::{
     focus_main_window,
     screenshot::MODES,
-    send_screenshot,
-    settings::{self, SHOW_ACTION, get_accelerator},
+    settings::{self, SHOW_ACTION},
 };
 
 /// Id of the icon in the menu bar.
@@ -29,7 +30,7 @@ fn build_item(
     handler: impl Fn(&AppHandle) + Send + Sync + 'static,
 ) -> tauri::Result<MenuItem<Wry>> {
     let mut item = MenuItemBuilder::new(label);
-    if let Some(accelerator) = action.and_then(|action| get_accelerator(app, action)) {
+    if let Some(accelerator) = action.and_then(|action| shortcuts::accelerator(app, action)) {
         item = item.accelerator(accelerator);
     }
     item.handler(move |item: &MenuItem<Wry>, _event| handler(item.app_handle()))
@@ -43,9 +44,7 @@ fn build_item(
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let mut menu = MenuBuilder::new(app);
     for mode in &MODES {
-        menu = menu.item(&build_item(app, mode.label, Some(mode.id), |app| {
-            send_screenshot(app, mode.capture)
-        })?);
+        menu = menu.item(&build_item(app, mode.label, Some(mode.id), mode.run)?);
     }
     menu.separator()
         .item(&build_item(
