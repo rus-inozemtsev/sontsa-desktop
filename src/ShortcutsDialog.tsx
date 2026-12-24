@@ -29,10 +29,10 @@ export function ShortcutsDialog() {
       onOpenChange={setIsOpen}
       isShortcut={isHelpShortcut}
     >
-      <div className="columns-2 gap-x-8">
+      <div className="-mb-8 columns-2 gap-x-8">
         {groups.map(({ title, hints }) => (
-          <section key={title} className="break-inside-avoid pb-4">
-            <h3 className="pb-1 font-semibold">{title}</h3>
+          <section key={title} className="break-inside-avoid pb-8">
+            <h3 className="pb-2.5 font-semibold">{title}</h3>
             <dl>
               {hints.map(({ keys, action }) => (
                 <div

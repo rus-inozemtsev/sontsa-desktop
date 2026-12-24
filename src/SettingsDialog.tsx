@@ -69,7 +69,7 @@ export function SettingsDialog() {
     >
       <div className="flex flex-col divide-y *:py-4 *:first:pt-0 *:last:pb-0">
         <section className="flex flex-col gap-2">
-          <h3 className="font-semibold">Keys in any app</h3>
+          <h3 className="pb-1 font-semibold">Keys in any app</h3>
           {GLOBAL_ACTIONS.map(({ id, action }) => (
             <ShortcutField
               key={id}
