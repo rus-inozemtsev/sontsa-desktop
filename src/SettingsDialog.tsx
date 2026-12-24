@@ -1,9 +1,11 @@
 /**
  * @see https://v2.tauri.app/develop/calling-frontend/
+ * @see https://v2.tauri.app/plugin/opener/
  * @see https://react.dev/reference/react/useEffect
  */
 import { useEffect, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
@@ -12,6 +14,9 @@ import { ShortcutField } from "@/ShortcutField";
 import { GLOBAL_ACTIONS, isSettingsShortcut } from "@/shortcuts";
 import { UPDATE_CHECK_EVENT } from "@/UpdateBanner";
 import { WindowDialog } from "@/WindowDialog";
+
+/** Address of the documentation. */
+const DOCS_URL = "https://plotno.by/docs/sontsa";
 
 /** Event that asks to open the settings. */
 const SETTINGS_EVENT = "settings-requested";
@@ -22,7 +27,7 @@ const SETTINGS_EVENT = "settings-requested";
  * - opens the settings also on a request from the menu bar
  * - changes the global shortcuts and shows the error if the keys are not available
  * - turns the launch at login on or off
- * - shows the version and checks for updates
+ * - shows the version, opens the documentation and checks for updates
  */
 export function SettingsDialog() {
   const [isOpen, setIsOpen] = useState(false);
@@ -96,8 +101,19 @@ export function SettingsDialog() {
           />
           Open at login
         </label>
-        <section className="flex items-center justify-between gap-3">
-          <span className="text-muted">Sontsa {version}</span>
+        <section className="flex items-center gap-2">
+          <span className="mr-auto text-muted">Sontsa {version}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              openUrl(DOCS_URL).catch((cause) =>
+                showError(cause, "Failed to open the documentation"),
+              )
+            }
+          >
+            Docs
+          </Button>
           <Button variant="outline" size="sm" onClick={checkForUpdates}>
             Check for updates
           </Button>

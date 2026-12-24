@@ -13,6 +13,8 @@ mod chat;
 mod clipboard;
 mod export;
 #[cfg(target_os = "macos")]
+mod help;
+#[cfg(target_os = "macos")]
 mod installer;
 mod scheme;
 #[cfg(target_os = "macos")]
@@ -172,6 +174,8 @@ pub fn run() {
             .with_state_flags(get_saved_state())
             .build(),
     );
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(help::build_menu);
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())

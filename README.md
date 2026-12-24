@@ -111,7 +111,9 @@ Press `Cmd+,` on macOS or `Ctrl+,` on Windows, use the button at the bottom of t
 
 - the global shortcuts: a new one needs at least two modifier keys and a letter, a digit or the space bar
 - the start of the app at login: on macOS the window stays hidden until you open it
-- the version of the app and the check for updates
+- the version of the app, the link to the documentation on [plotno.by](https://plotno.by/docs/sontsa) and the check for updates
+
+On macOS the documentation also opens from the **Help** menu.
 
 The changed shortcuts are kept in `shortcuts.json` in the configuration folder of the app.
 
