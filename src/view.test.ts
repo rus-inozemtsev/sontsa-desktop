@@ -4,7 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { fitView, isFitting, toScene, zoomAt } from "@/view";
 
-const canvas = { width: 1032, height: 532 };
+const canvas = { width: 1048, height: 596 };
 
 describe("zoomAt", () => {
   test("keeps the scene point under the pointer in place", () => {
@@ -23,12 +23,12 @@ describe("zoomAt", () => {
 });
 
 describe("fitView", () => {
-  test("shows a large box in the center of the canvas", () => {
+  test("shows a large box above the controls of the canvas", () => {
     const box = { x: 100, y: 100, width: 2000, height: 1000 };
     const view = fitView(box, canvas);
     expect(view.zoom).toBe(0.5);
     expect(isFitting(box, canvas, view.zoom)).toBe(true);
-    expect(toScene(view, { x: 516, y: 266 })).toEqual({ x: 1100, y: 600 });
+    expect(toScene(view, { x: 524, y: 274 })).toEqual({ x: 1100, y: 600 });
   });
 
   test("does not enlarge a small box", () => {

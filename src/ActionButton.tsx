@@ -96,44 +96,42 @@ export function ActionButton({
   );
 
   return (
-    <div className="w-14">
-      <WithCaption caption={doneCaption ?? caption}>
-        {menu.length === 0 ? (
-          button
-        ) : (
-          <Menu.Root
-            modal={false}
-            open={isMenuOpen}
-            onOpenChange={(isOpen, { reason }) => {
-              if (reason !== "trigger-press") {
-                setIsMenuOpen(isOpen);
-              }
-            }}
-          >
-            <Menu.Trigger
-              openOnHover
-              closeDelay={MENU_CLOSE_DELAY}
-              disabled={disabled || isRunning}
-              render={button}
-            />
-            <Menu.Portal>
-              <Menu.Positioner sideOffset={4} className="z-10">
-                <Menu.Popup className="rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-lg outline-none">
-                  {menu.map((item) => (
-                    <Menu.Item
-                      key={item.name}
-                      onClick={() => run(item)}
-                      className="cursor-default rounded-md px-3 py-1.5 outline-none select-none data-highlighted:bg-accent"
-                    >
-                      {item.name}
-                    </Menu.Item>
-                  ))}
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-        )}
-      </WithCaption>
-    </div>
+    <WithCaption caption={doneCaption ?? caption} className="w-14">
+      {menu.length === 0 ? (
+        button
+      ) : (
+        <Menu.Root
+          modal={false}
+          open={isMenuOpen}
+          onOpenChange={(isOpen, { reason }) => {
+            if (reason !== "trigger-press") {
+              setIsMenuOpen(isOpen);
+            }
+          }}
+        >
+          <Menu.Trigger
+            openOnHover
+            closeDelay={MENU_CLOSE_DELAY}
+            disabled={disabled || isRunning}
+            render={button}
+          />
+          <Menu.Portal>
+            <Menu.Positioner sideOffset={4} className="z-10">
+              <Menu.Popup className="rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-lg outline-none">
+                {menu.map((item) => (
+                  <Menu.Item
+                    key={item.name}
+                    onClick={() => run(item)}
+                    className="cursor-default rounded-md px-3 py-1.5 outline-none select-none data-highlighted:bg-accent"
+                  >
+                    {item.name}
+                  </Menu.Item>
+                ))}
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      )}
+    </WithCaption>
   );
 }

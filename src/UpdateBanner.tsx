@@ -108,7 +108,7 @@ export function UpdateBanner() {
   return (
     <div
       role="status"
-      className="fixed bottom-16 left-4 flex flex-col gap-3 rounded-lg border bg-background p-4 text-sm shadow-lg"
+      className="fixed bottom-16 left-4 z-10 flex flex-col gap-3 rounded-lg border bg-background p-4 text-sm shadow-lg"
     >
       <div>
         <p className="font-medium">Version {update.version} is downloaded</p>

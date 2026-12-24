@@ -14,10 +14,13 @@ import { ChatAnswer } from "@/ChatAnswer";
 import { ChatInstallHint } from "@/ChatInstallHint";
 import { Button } from "@/components/ui/button";
 import { showError } from "@/error";
-import { isCommandHeld } from "@/platform";
+import { IS_MAC, isCommandHeld } from "@/platform";
 import type { Shape } from "@/shapes";
 import { useChat } from "@/useChat";
 import { getHistoryAction } from "@/useHistory";
+
+/** Label of the keyboard shortcut that moves the focus to the message. */
+const FOCUS_SHORTCUT = IS_MAC ? "⌘J" : "Ctrl+J";
 
 type ChatPanelProps = {
   shapes: Shape[];
@@ -150,7 +153,7 @@ export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
       }}
     >
       <header className="flex items-center justify-between border-b py-1 pr-1 pl-4">
-        <h2>Chat</h2>
+        <h2 className="font-medium">Chat</h2>
         <Button
           variant="ghost"
           size="icon"
@@ -167,9 +170,12 @@ export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
           <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
             <div className="flex flex-1 flex-col gap-4 p-4">
               {chat.messages.length === 0 && (
-                <p className="m-auto text-center text-muted-foreground">
-                  Ask Claude about the canvas
-                </p>
+                <div className="m-auto flex max-w-56 flex-col gap-1 text-center text-balance">
+                  <p className="font-medium">Claude sees the canvas</p>
+                  <p className="text-muted-foreground">
+                    It can move objects and correct your texts
+                  </p>
+                </div>
               )}
               {chat.messages.map((message, index) =>
                 message.role === "user" ? (
@@ -199,16 +205,19 @@ export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
               {error}
             </div>
           </div>
-          <div className="m-2 flex flex-col gap-2 rounded-lg border p-2 focus-within:border-ring">
+          <div className="m-3 flex flex-col gap-2 rounded-lg border p-2 focus-within:border-ring">
             <textarea
               aria-label="Message"
-              placeholder="Ask about the canvas"
+              placeholder="Ask Claude about the canvas"
               value={text}
               onChange={(event) => setText(event.target.value)}
               onKeyDown={handleInputKeyDown}
               className="field-sizing-content max-h-40 min-h-10 resize-none px-1 outline-none placeholder:text-muted-foreground"
             />
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between">
+              <kbd className="px-1 font-sans text-xs text-muted-foreground">
+                {FOCUS_SHORTCUT}
+              </kbd>
               <Button
                 size="icon-sm"
                 title="Send"
@@ -222,7 +231,7 @@ export function ChatPanel({ shapes, getCanvas, actions }: ChatPanelProps) {
           </div>
         </>
       ) : (
-        <div className="m-auto flex flex-col items-center gap-3 p-4 text-center">
+        <div className="m-auto flex max-w-64 flex-col items-center gap-4 p-4 text-center text-balance">
           <p className="text-muted-foreground">
             {chat.access === "signing-in"
               ? "Finish the sign-in in the browser"

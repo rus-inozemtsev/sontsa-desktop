@@ -53,6 +53,11 @@ function finishTextInput() {
   flushSync(() => (document.activeElement as HTMLElement | null)?.blur());
 }
 
+/** Renders a line between two groups of buttons. */
+function Divider() {
+  return <div aria-hidden="true" className="h-8 w-px bg-border" />;
+}
+
 type ToolbarProps = {
   copyButtonRef: Ref<HTMLButtonElement>;
   tool: Tool;
@@ -72,7 +77,7 @@ type ToolbarProps = {
  * Renders the editor toolbar.
  *
  * - shows buttons that save, copy and share the picture
- * - shows a button for each tool and highlights the active one
+ * - shows a button for each tool and highlights the active one unless an image is being cropped
  * - shows a button that crops an image
  * - shows a button for each color and highlights the active one
  * - keeps the focus in the text field when a color is pressed with the mouse
@@ -172,14 +177,17 @@ export function Toolbar({
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
+  /** Tells whether a tool is active: the crop replaces the drawing tools. */
+  const isActive = (tool: Tool) => tool === activeTool && !isCropping;
+
   return (
     <div
       role="toolbar"
       aria-label="Drawing tools"
-      className="flex items-start justify-center gap-1 border-b p-2"
+      className="flex shrink-0 items-start justify-center gap-3 border-b px-4 py-2"
     >
-      <div className="mr-3 flex gap-1">
-        <WithCaption caption={`${TOOL_MODIFIER}S`}>
+      <div role="group" aria-label="Picture" className="flex gap-1">
+        <WithCaption caption={`${TOOL_MODIFIER}S`} className="w-14">
           <Button
             ref={saveButtonRef}
             variant="ghost"
@@ -206,35 +214,39 @@ export function Toolbar({
           onShare={onShare}
         />
       </div>
-      {TOOLS.map(({ tool, label, Icon }, index) => (
-        <WithCaption key={tool} caption={`${TOOL_MODIFIER}${index + 1}`}>
+      <Divider />
+      <div role="group" aria-label="Tool" className="flex gap-1">
+        {TOOLS.map(({ tool, label, Icon }, index) => (
+          <WithCaption key={tool} caption={`${TOOL_MODIFIER}${index + 1}`}>
+            <Button
+              variant={isActive(tool) ? "default" : "ghost"}
+              size="icon"
+              title={label}
+              aria-label={label}
+              aria-pressed={isActive(tool)}
+              onClick={() => onToolChange(tool)}
+            >
+              <Icon />
+            </Button>
+          </WithCaption>
+        ))}
+        <WithCaption caption={`${TOOL_MODIFIER}${TOOLS.length + 1}`}>
           <Button
-            variant={tool === activeTool ? "default" : "ghost"}
+            ref={cropButtonRef}
+            variant={isCropping ? "default" : "ghost"}
             size="icon"
-            title={label}
-            aria-label={label}
-            aria-pressed={tool === activeTool}
-            onClick={() => onToolChange(tool)}
+            title="Crop the image"
+            aria-label="Crop the image"
+            aria-pressed={isCropping}
+            disabled={!canCrop}
+            onClick={onCrop}
           >
-            <Icon />
+            <Crop />
           </Button>
         </WithCaption>
-      ))}
-      <WithCaption caption={`${TOOL_MODIFIER}${TOOLS.length + 1}`}>
-        <Button
-          ref={cropButtonRef}
-          variant={isCropping ? "default" : "ghost"}
-          size="icon"
-          title="Crop the image"
-          aria-label="Crop the image"
-          aria-pressed={isCropping}
-          disabled={!canCrop}
-          onClick={onCrop}
-        >
-          <Crop />
-        </Button>
-      </WithCaption>
-      <div role="group" aria-label="Color" className="ml-3 flex gap-1">
+      </div>
+      <Divider />
+      <div role="group" aria-label="Color" className="flex gap-1">
         {COLORS.map(({ value, label }, index) => (
           <WithCaption key={value} caption={`${COLOR_MODIFIER}${index + 1}`}>
             <button

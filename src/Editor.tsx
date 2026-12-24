@@ -894,7 +894,7 @@ export function Editor() {
       <div className="flex min-h-0 flex-1">
         <div
           ref={canvasRef}
-          className="relative min-w-0 flex-1 overflow-hidden"
+          className="relative min-w-0 flex-1 overflow-hidden bg-muted dark:bg-background"
         >
           <svg
             ref={svgRef}
@@ -987,7 +987,7 @@ export function Editor() {
             variant="outline"
             size="sm"
             title="Show the actual size"
-            className="absolute bottom-4 left-4 tabular-nums"
+            className="absolute bottom-4 left-4 tabular-nums dark:bg-background"
             onClick={showActualSize}
           >
             {Math.round(view.zoom * 100)}%
