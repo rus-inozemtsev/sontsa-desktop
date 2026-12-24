@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "title": "Sontsa",
         "width": 1080,
         "height": 720,

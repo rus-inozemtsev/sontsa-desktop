@@ -6,6 +6,7 @@
 //! @see https://docs.rs/tauri/latest/tauri/enum.RunEvent.html
 //! @see https://docs.rs/tauri/latest/tauri/struct.AppHandle.html#method.restart
 //! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindow.html
+//! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindowBuilder.html#method.from_config
 //! @see https://docs.rs/tauri/latest/tauri/process/fn.current_binary.html
 //! @see https://ss64.com/mac/open.html
 
@@ -36,7 +37,7 @@ use plotno_desktop::installer;
 #[cfg(desktop)]
 use plotno_desktop::shortcuts;
 #[cfg(desktop)]
-use tauri::{AppHandle, Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent, WebviewWindowBuilder};
 #[cfg(desktop)]
 use tauri_plugin_autostart::MacosLauncher;
 #[cfg(desktop)]
@@ -92,6 +93,17 @@ fn handle_event(app: &AppHandle, event: RunEvent) {
     }
     #[cfg(not(target_os = "macos"))]
     let _ = (app, event);
+}
+
+/// Creates the hidden window from the settings of the app.
+///
+/// Call it when the data that the commands of the window read is ready.
+#[cfg(desktop)]
+fn create_window(app: &AppHandle) -> tauri::Result<()> {
+    for config in &app.config().app.windows {
+        WebviewWindowBuilder::from_config(app, config)?.build()?;
+    }
+    Ok(())
 }
 
 /// Brings the main window to the front.
@@ -275,6 +287,7 @@ pub fn run() {
                 }
                 #[cfg(target_os = "macos")]
                 tray::create(app)?;
+                create_window(app)?;
                 if !settings::is_hidden_start(app) {
                     focus_main_window(app);
                     #[cfg(target_os = "macos")]
