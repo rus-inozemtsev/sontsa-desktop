@@ -68,6 +68,8 @@ struct Properties {
     #[serde(default)]
     link: Option<String>,
     #[serde(default)]
+    link_expires_at: Option<String>,
+    #[serde(default)]
     is_pinned: bool,
 }
 
@@ -86,6 +88,7 @@ pub struct Snapshot {
     id: String,
     created_at: String,
     link: Option<String>,
+    link_expires_at: Option<String>,
     is_pinned: bool,
     thumbnail: Option<Thumbnail>,
 }
@@ -192,6 +195,7 @@ impl Storage {
             id: id.into(),
             created_at: properties.created_at,
             link: properties.link,
+            link_expires_at: properties.link_expires_at,
             is_pinned: properties.is_pinned,
             thumbnail,
         })
@@ -307,6 +311,7 @@ impl Storage {
                 created_at: now.clone(),
                 updated_at: now,
                 link: None,
+                link_expires_at: None,
                 is_pinned: false,
             }
         };
@@ -504,15 +509,19 @@ pub fn save_snapshot_thumbnail(
     })
 }
 
-/// Remembers the link to a shared picture.
+/// Remembers the link to a shared picture and the time when it stops working.
 #[tauri::command(async)]
 pub fn set_snapshot_link(
     app: AppHandle,
     id: &str,
     link: String,
+    expires_at: Option<String>,
 ) -> std::result::Result<Snapshot, String> {
     run(&app, |storage| {
-        storage.change(id, |properties| properties.link = Some(link))
+        storage.change(id, |properties| {
+            properties.link = Some(link);
+            properties.link_expires_at = expires_at;
+        })
     })
 }
 

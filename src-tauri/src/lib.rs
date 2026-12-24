@@ -211,6 +211,8 @@ pub fn run() {
         .manage(chat::ChatState::default())
         .invoke_handler(tauri::generate_handler![
             #[cfg(desktop)]
+            account::get_access_token,
+            #[cfg(desktop)]
             account::get_account,
             #[cfg(desktop)]
             account::sign_in,

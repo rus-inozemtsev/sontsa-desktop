@@ -13,10 +13,10 @@ use std::{
     fs, io,
     path::PathBuf,
     sync::{
-        LazyLock,
+        LazyLock, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicUsize, Ordering},
     },
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
@@ -51,6 +51,18 @@ const FILE_NAME: &str = "account.json";
 /// Longest duration of a request.
 const TIMEOUT: Duration = Duration::from_secs(20);
 
+/// Time before the expiration at which an access token is replaced.
+const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
+
+/// Access token with the time of its replacement.
+struct AccessToken {
+    value: String,
+    replace_at: SystemTime,
+}
+
+/// Current access token. The lock also prevents parallel changes of the refresh token.
+static ACCESS: Mutex<Option<AccessToken>> = Mutex::new(None);
+
 /// Number of the latest sign-in attempt.
 static ATTEMPT: AtomicUsize = AtomicUsize::new(0);
 
@@ -69,6 +81,13 @@ static CLIENT: LazyLock<Agent> = LazyLock::new(|| {
 struct Tokens {
     access_token: String,
     refresh_token: String,
+    expires_in: u64,
+}
+
+/// Error answer of the token address.
+#[derive(Deserialize)]
+struct Rejection {
+    error: String,
 }
 
 /// Name and email of the signed-in user.
@@ -155,20 +174,72 @@ fn authorize_url(redirect_uri: &str, state: &str, verifier: &str) -> Result<Url,
     .map_err(into_text)
 }
 
+/// Sends a form to the token address.
+fn send_grant(grant: &[(&str, &str)]) -> Result<Response<Body>, String> {
+    let common = [("client_id", CLIENT_ID), ("resource", RESOURCE)];
+    CLIENT
+        .post(format!("{AUTH_URL}/oauth2/token"))
+        .send_form(grant.iter().copied().chain(common))
+        .map_err(describe_error)
+}
+
+/// Tells whether the auth service answered that the grant is not valid any more.
+fn is_grant_rejected(answer: &mut Response<Body>) -> bool {
+    answer.status().is_client_error()
+        && answer
+            .body_mut()
+            .read_json::<Rejection>()
+            .is_ok_and(|rejection| rejection.error == "invalid_grant")
+}
+
 /// Exchanges the code of the browser for tokens.
 fn request_tokens(code: &str, redirect_uri: &str, verifier: &str) -> Result<Tokens, String> {
-    let answer = CLIENT
-        .post(format!("{AUTH_URL}/oauth2/token"))
-        .send_form([
-            ("grant_type", "authorization_code"),
-            ("client_id", CLIENT_ID),
-            ("resource", RESOURCE),
-            ("code", code),
-            ("redirect_uri", redirect_uri),
-            ("code_verifier", verifier),
-        ])
-        .map_err(describe_error)?;
-    read_answer(answer)
+    read_answer(send_grant(&[
+        ("grant_type", "authorization_code"),
+        ("code", code),
+        ("redirect_uri", redirect_uri),
+        ("code_verifier", verifier),
+    ])?)
+}
+
+/// Locks the current access token.
+fn lock_access() -> MutexGuard<'static, Option<AccessToken>> {
+    ACCESS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Saves new tokens and returns the access token.
+fn accept_tokens(
+    app: &AppHandle,
+    access: &mut Option<AccessToken>,
+    tokens: Tokens,
+) -> Result<String, String> {
+    token_entry(app)?
+        .set_password(&tokens.refresh_token)
+        .map_err(into_text)?;
+    let lifetime = Duration::from_secs(tokens.expires_in).saturating_sub(EXPIRY_MARGIN);
+    *access = Some(AccessToken {
+        value: tokens.access_token.clone(),
+        replace_at: SystemTime::now() + lifetime,
+    });
+    Ok(tokens.access_token)
+}
+
+/// Deletes the account and the tokens from this computer and returns the refresh token if there was one.
+fn forget(app: &AppHandle, access: &mut Option<AccessToken>) -> Result<Option<String>, String> {
+    *access = None;
+    let entry = token_entry(app)?;
+    let refresh_token = match entry.get_password() {
+        Ok(token) => Some(token),
+        Err(keyring::Error::NoEntry) => None,
+        Err(error) => return Err(into_text(error)),
+    };
+    if refresh_token.is_some() {
+        entry.delete_credential().map_err(into_text)?;
+    }
+    match fs::remove_file(file_path(app)?) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(into_text(error)),
+        _ => Ok(refresh_token),
+    }
 }
 
 /// Requests the name and the email of the user.
@@ -229,12 +300,54 @@ pub async fn sign_in(app: AppHandle) -> Result<Option<Account>, String> {
         };
         let tokens = request_tokens(&code, &callback.redirect_uri, &verifier)?;
         let account = request_account(&tokens.access_token)?;
-        token_entry(&app)?
-            .set_password(&tokens.refresh_token)
-            .map_err(into_text)?;
+        let mut access = lock_access();
+        if !is_current() {
+            drop(access);
+            revoke(&tokens.refresh_token).map_err(describe_error)?;
+            return Ok(None);
+        }
+        accept_tokens(&app, &mut access, tokens)?;
         store(&app, &account)?;
+        drop(access);
         focus_main_window(&app);
         Ok(Some(account))
+    })
+    .await
+    .map_err(into_text)?
+}
+
+/// Returns an access token for the API of the site.
+///
+/// - returns the current token until the time of its replacement, unless a new one is requested
+/// - otherwise exchanges the refresh token for new tokens
+/// - signs the user out and returns nothing if there is no refresh token or the auth service rejects it
+#[tauri::command]
+pub async fn get_access_token(app: AppHandle, is_renewed: bool) -> Result<Option<String>, String> {
+    async_runtime::spawn_blocking(move || {
+        let mut access = lock_access();
+        if let Some(token) = access.as_ref()
+            && !is_renewed
+            && SystemTime::now() < token.replace_at
+        {
+            return Ok(Some(token.value.clone()));
+        }
+        let refresh_token = match token_entry(&app)?.get_password() {
+            Ok(token) => token,
+            Err(keyring::Error::NoEntry) => {
+                forget(&app, &mut access)?;
+                return Ok(None);
+            }
+            Err(error) => return Err(into_text(error)),
+        };
+        let mut answer = send_grant(&[
+            ("grant_type", "refresh_token"),
+            ("refresh_token", &refresh_token),
+        ])?;
+        if is_grant_rejected(&mut answer) {
+            forget(&app, &mut access)?;
+            return Ok(None);
+        }
+        accept_tokens(&app, &mut access, read_answer(answer)?).map(Some)
     })
     .await
     .map_err(into_text)?
@@ -249,17 +362,9 @@ pub async fn sign_in(app: AppHandle) -> Result<Option<Account>, String> {
 pub async fn sign_out(app: AppHandle) -> Result<(), String> {
     ATTEMPT.fetch_add(1, Ordering::SeqCst);
     async_runtime::spawn_blocking(move || {
-        match fs::remove_file(file_path(&app)?) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(into_text(error)),
-            _ => {}
-        }
-        let entry = token_entry(&app)?;
-        let refresh_token = match entry.get_password() {
-            Ok(token) => token,
-            Err(keyring::Error::NoEntry) => return Ok(()),
-            Err(error) => return Err(into_text(error)),
+        let Some(refresh_token) = forget(&app, &mut lock_access())? else {
+            return Ok(());
         };
-        entry.delete_credential().map_err(into_text)?;
         if let Err(error) = revoke(&refresh_token) {
             eprintln!("Failed to revoke the token: {error}");
         }
