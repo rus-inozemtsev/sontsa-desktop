@@ -105,6 +105,23 @@ The app checks the latest GitHub release at the start and at a regular interval.
 
 The colors and sizes come from `src/plotno.css`, which is shared by all plotno products. Do not change this copy.
 
+## Settings
+
+Press `Cmd+,` on macOS or `Ctrl+,` on Windows, use the button at the bottom of the canvas, or choose **Settings…** in the macOS menu bar:
+
+- the global shortcuts: a new one needs at least two modifier keys and a letter, a digit or the space bar
+- the start of the app at login: on macOS the window stays hidden until you open it
+- the version of the app and the check for updates
+
+The changed shortcuts are kept in `shortcuts.json` in the configuration folder of the app.
+
+## Installation on macOS
+
+The app helps to finish the installation. The code is in `src-tauri/src/installer.rs`, which is shared by all plotno apps: do not change this copy.
+
+- If it is opened from the disk image, it offers to move itself to **Applications**
+- If it is opened from **Applications** and its disk image is still attached, it offers to eject the image and to move the file to the Trash. After a refusal it does not ask again
+
 ## Images and Texts
 
 - Paste an image or drop image files on the window to add them as new layers on top
@@ -170,7 +187,7 @@ The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an
 
 ## Keyboard Shortcuts
 
-`Ctrl+Option+Cmd` is the base for all global shortcuts in this app. Every new shortcut is this base plus one key.
+`Ctrl+Option+Cmd` is the base for the default global shortcuts in this app: each one is this base plus one key. They can be changed in the settings.
 
 | Shortcut                | Action                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -202,6 +219,7 @@ Shortcuts inside the app window. Tools and colors are numbered from left to righ
 | `Option+Cmd+[`    | `Ctrl+Alt+[`               | Moves the selected shape to the bottom                      |
 | `?` or `Cmd+/`    | `?` or `Ctrl+/`            | Opens or closes the list of shortcuts                       |
 | `Cmd+U`           | `Ctrl+U`                   | Installs the downloaded update                              |
+| `Cmd+,`           | `Ctrl+,`                   | Opens or closes the settings                                |
 
 Objects of the canvas, on both systems. The arrow keys use `Option` on macOS and `Alt` on Windows.
 

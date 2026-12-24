@@ -2,9 +2,13 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { watchAppearance } from "./appearance";
+import { loadSettings } from "./settings";
 import { loadCanvasFont } from "./canvasFont";
 
 watchAppearance();
+loadSettings().catch((error) =>
+  console.error("Failed to load the settings:", error),
+);
 loadCanvasFont().catch((error) =>
   console.error("Failed to load the font of the canvas:", error),
 );

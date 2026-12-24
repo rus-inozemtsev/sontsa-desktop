@@ -4,10 +4,8 @@
 import { Fragment } from "react";
 import { Key } from "@/Key";
 import { Mark } from "@/Mark";
-import { CAPTURE_SHORTCUTS, PASTE_SHORTCUT } from "@/shortcuts";
-
-/** Ways to add an image without the drag and drop and their keyboard shortcuts on the current platform. */
-const HINTS = [PASTE_SHORTCUT, ...CAPTURE_SHORTCUTS];
+import { CAPTURE_ACTIONS, getGlobalHints, PASTE_SHORTCUT } from "@/shortcuts";
+import { useSettings } from "@/settings";
 
 /**
  * Renders the hint of an empty canvas.
@@ -17,6 +15,8 @@ const HINTS = [PASTE_SHORTCUT, ...CAPTURE_SHORTCUTS];
  * - passes all pointer events to the canvas below
  */
 export function EmptyHint() {
+  const { shortcuts } = useSettings();
+  const hints = [PASTE_SHORTCUT, ...getGlobalHints(shortcuts, CAPTURE_ACTIONS)];
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-6 pb-12 select-none">
       <Mark className="size-16 text-mark" />
@@ -24,7 +24,7 @@ export function EmptyHint() {
         Drop an image here
       </h1>
       <dl className="grid grid-cols-[auto_auto] items-center gap-x-10 gap-y-2 text-sm text-muted">
-        {HINTS.map(({ action, keys }) => (
+        {hints.map(({ action, keys }) => (
           <Fragment key={action}>
             <dt>{action}</dt>
             <dd className="text-right">

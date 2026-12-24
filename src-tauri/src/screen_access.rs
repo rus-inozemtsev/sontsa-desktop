@@ -35,7 +35,7 @@ pub fn ensure(app: &AppHandle) -> Result<bool, Box<dyn Error>> {
             "If you allowed Sontsa to record the screen, restart it to apply the permission. Save your picture first.",
             "Restart",
         ) {
-            app.restart();
+            crate::settings::restart(app);
         }
     } else if ask(
         app,

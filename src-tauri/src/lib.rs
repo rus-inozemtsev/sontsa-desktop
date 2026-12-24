@@ -1,5 +1,6 @@
 //! @see https://v2.tauri.app/develop/calling-frontend/
 //! @see https://v2.tauri.app/plugin/global-shortcut/
+//! @see https://v2.tauri.app/plugin/autostart/
 //! @see https://v2.tauri.app/plugin/updater/
 //! @see https://v2.tauri.app/plugin/window-state/
 //! @see https://docs.rs/tauri/latest/tauri/enum.RunEvent.html
@@ -11,32 +12,28 @@
 mod chat;
 mod clipboard;
 mod export;
+#[cfg(target_os = "macos")]
+mod installer;
 mod scheme;
 #[cfg(target_os = "macos")]
 mod screen_access;
 #[cfg(target_os = "macos")]
 mod screenshot;
+#[cfg(desktop)]
+mod settings;
 #[cfg(target_os = "macos")]
 mod tray;
 
 #[cfg(desktop)]
 use tauri::{AppHandle, Manager, RunEvent};
 #[cfg(desktop)]
-use tauri_plugin_global_shortcut::{
-    Builder, Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
-};
+use tauri_plugin_autostart::MacosLauncher;
 #[cfg(desktop)]
 use tauri_plugin_window_state::StateFlags;
 
-/// Modifier keys shared by all global shortcuts.
-#[cfg(desktop)]
-const BASE_MODIFIERS: Modifiers = Modifiers::CONTROL
-    .union(Modifiers::ALT)
-    .union(Modifiers::SUPER);
-
-/// Key of the global shortcut that brings the main window to the front.
-#[cfg(desktop)]
-const WINDOW_KEY: Code = Code::Space;
+/// Language of the interface.
+#[cfg(target_os = "macos")]
+const LANGUAGE: &str = "en";
 
 /// Event that delivers a new screenshot to the editor as a data URL.
 #[cfg(target_os = "macos")]
@@ -122,49 +119,30 @@ fn send_screenshot(app: &AppHandle, capture: screenshot::Capture) {
     });
 }
 
-/// Builds a global shortcut from the base modifiers and a key.
-#[cfg(desktop)]
-fn get_shortcut(key: Code) -> Shortcut {
-    Shortcut::new(Some(BASE_MODIFIERS), key)
-}
-
-/// Registers a global shortcut made of the base modifiers and a key.
-///
-/// - binds the key press event to the action
-/// - logs a warning if the shortcut cannot be registered
-#[cfg(desktop)]
-fn register_shortcut(
-    app: &AppHandle,
-    key: Code,
-    action: impl Fn(&AppHandle) + Send + Sync + 'static,
-) {
-    let shortcut = get_shortcut(key);
-    let registration = app
-        .global_shortcut()
-        .on_shortcut(shortcut, move |app, _shortcut, event| {
-            if event.state() == ShortcutState::Pressed {
-                action(app);
-            }
-        });
-    if let Err(error) = registration {
-        eprintln!("Global shortcut {shortcut} is not available: {error}");
-    }
-}
-
 /// Restarts the app.
 #[tauri::command]
 fn restart(app: tauri::AppHandle) {
+    #[cfg(desktop)]
+    settings::restart(&app);
+    #[cfg(mobile)]
     app.restart();
 }
 
 /// Brings the app to the front while another app is active.
 ///
+/// - does nothing while the window is hidden
 /// - finds the bundle of the app
 /// - asks the system to open the bundle, which activates the running app
 /// - returns a text of the error if it fails
 #[cfg(target_os = "macos")]
 #[tauri::command]
 fn activate(app: AppHandle) -> Result<(), String> {
+    let is_visible = app
+        .get_webview_window("main")
+        .is_some_and(|window| window.is_visible().unwrap_or(false));
+    if !is_visible {
+        return Ok(());
+    }
     let binary = tauri::process::current_binary(&app.env()).map_err(|error| error.to_string())?;
     let bundle = binary
         .ancestors()
@@ -211,21 +189,35 @@ pub fn run() {
             export::save_png,
             restart,
             scheme::is_scheme_supported,
-            scheme::open_app
+            scheme::open_app,
+            #[cfg(desktop)]
+            settings::get_settings,
+            #[cfg(desktop)]
+            settings::set_launch_at_login,
+            #[cfg(desktop)]
+            settings::set_shortcut
         ])
         .setup(|_app| {
             #[cfg(desktop)]
             {
                 let app = _app.handle();
-                app.plugin(Builder::new().build())?;
-                app.plugin(tauri_plugin_updater::Builder::new().build())?;
-                register_shortcut(app, WINDOW_KEY, focus_main_window);
                 #[cfg(target_os = "macos")]
-                {
-                    for mode in &screenshot::MODES {
-                        register_shortcut(app, mode.key, |app| send_screenshot(app, mode.capture));
-                    }
-                    tray::create(app)?;
+                if installer::move_to_applications(app, LANGUAGE) {
+                    std::process::exit(0);
+                }
+                app.plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
+                app.plugin(tauri_plugin_updater::Builder::new().build())?;
+                app.plugin(tauri_plugin_autostart::init(
+                    MacosLauncher::LaunchAgent,
+                    Some(vec![settings::LOGIN_ARGUMENT]),
+                ))?;
+                settings::start(app);
+                #[cfg(target_os = "macos")]
+                tray::create(app)?;
+                if !settings::is_hidden_start(app) {
+                    focus_main_window(app);
+                    #[cfg(target_os = "macos")]
+                    installer::offer_removal(app, LANGUAGE);
                 }
             }
             Ok(())

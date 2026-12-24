@@ -21,7 +21,7 @@ import { UPDATE_KEYS } from "@/shortcuts";
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 
 /** Event that asks for a check for a new version. */
-const UPDATE_CHECK_EVENT = "update-check-requested";
+export const UPDATE_CHECK_EVENT = "update-check-requested";
 
 /** Key of the stored version that was started last. */
 const VERSION_KEY = "version";
@@ -59,7 +59,7 @@ async function downloadUpdate() {
  * - at the first start of a new version — brings the app to the front
  * - checks for a new version at the start and at a regular interval
  * - downloads it in the background and shows the message
- * - on "Check for Updates" in the menu bar — checks at once and tells if there is no new version
+ * - on a request from the menu bar or from the settings — checks at once and tells if there is no new version
  * - on "Restart" or Command or Control with U — installs the new version and restarts the app
  * - on "Later" — hides the message until the next start
  */

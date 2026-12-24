@@ -7,6 +7,7 @@
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Selection
  */
+import { SettingsDialog } from "@/SettingsDialog";
 import { ShortcutsDialog } from "@/ShortcutsDialog";
 import {
   type MouseEvent,
@@ -994,6 +995,7 @@ export function Editor() {
             >
               {Math.round(view.zoom * 100)}%
             </Button>
+            <SettingsDialog />
             <ShortcutsDialog />
           </div>
         </div>

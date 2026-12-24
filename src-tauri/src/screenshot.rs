@@ -16,9 +16,11 @@ pub type Capture = fn() -> Result<Option<String>, Box<dyn Error>>;
 
 /// Way to take a screenshot.
 pub struct Mode {
+    /// Id of the action.
+    pub id: &'static str,
     /// Name in the tray menu.
     pub label: &'static str,
-    /// Key of the global shortcut.
+    /// Key of the default global shortcut.
     pub key: Code,
     /// Function that takes the screenshot.
     pub capture: Capture,
@@ -27,16 +29,19 @@ pub struct Mode {
 /// All ways to take a screenshot, in the order of the tray menu.
 pub static MODES: [Mode; 3] = [
     Mode {
+        id: "area",
         label: "Capture an area",
         key: Code::Digit8,
         capture: capture_selected_area,
     },
     Mode {
+        id: "window",
         label: "Capture a window",
         key: Code::Digit9,
         capture: capture_selected_window,
     },
     Mode {
+        id: "screen",
         label: "Capture the screen",
         key: Code::Digit0,
         capture: capture_active_display,

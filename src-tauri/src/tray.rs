@@ -4,11 +4,19 @@
 
 use tauri::{
     AppHandle, Emitter, Wry, include_image,
-    menu::{MenuBuilder, MenuItem, MenuItemBuilder},
+    menu::{Menu, MenuBuilder, MenuItem, MenuItemBuilder},
     tray::TrayIconBuilder,
 };
 
-use crate::{WINDOW_KEY, focus_main_window, get_shortcut, screenshot::MODES, send_screenshot};
+use crate::{
+    focus_main_window,
+    screenshot::MODES,
+    send_screenshot,
+    settings::{self, SHOW_ACTION, get_accelerator},
+};
+
+/// Id of the icon in the menu bar.
+const TRAY_ID: &str = "main";
 
 /// Event that asks the interface to check for a new version.
 const UPDATE_CHECK_EVENT: &str = "update-check-requested";
@@ -21,38 +29,70 @@ fn check_for_updates(app: &AppHandle) {
     }
 }
 
-/// Adds the app icon to the system menu bar.
+/// Creates a menu item.
 ///
-/// - creates a menu item with a shortcut label for each way to take a screenshot
-/// - adds the items that open the window, check for updates and quit the app
-/// - shows the icon with this menu
-pub fn create(app: &AppHandle) -> tauri::Result<()> {
+/// - shows the shortcut of the action, if there is one
+/// - runs the handler on a click
+fn build_item(
+    app: &AppHandle,
+    label: &str,
+    action: Option<&str>,
+    handler: impl Fn(&AppHandle) + Send + Sync + 'static,
+) -> tauri::Result<MenuItem<Wry>> {
+    let mut item = MenuItemBuilder::new(label);
+    if let Some(accelerator) = action.and_then(|action| get_accelerator(app, action)) {
+        item = item.accelerator(accelerator);
+    }
+    item.handler(move |item: &MenuItem<Wry>, _event| handler(item.app_handle()))
+        .build(app)
+}
+
+/// Builds the menu of the app icon.
+///
+/// - creates an item for each way to take a screenshot
+/// - adds the items that open the window and the settings, check for updates and quit the app
+fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let mut menu = MenuBuilder::new(app);
     for mode in &MODES {
-        let item = MenuItemBuilder::new(mode.label)
-            .accelerator(get_shortcut(mode.key).to_string())
-            .handler(|item: &MenuItem<Wry>, _event| {
-                send_screenshot(item.app_handle(), mode.capture)
-            })
-            .build(app)?;
-        menu = menu.item(&item);
+        menu = menu.item(&build_item(app, mode.label, Some(mode.id), |app| {
+            send_screenshot(app, mode.capture)
+        })?);
     }
-    let open = MenuItemBuilder::new("Open Sontsa")
-        .accelerator(get_shortcut(WINDOW_KEY).to_string())
-        .handler(|item: &MenuItem<Wry>, _event| focus_main_window(item.app_handle()))
-        .build(app)?;
-    let updates = MenuItemBuilder::new("Check for Updates…")
-        .handler(|item: &MenuItem<Wry>, _event| check_for_updates(item.app_handle()))
-        .build(app)?;
-    let menu = menu
-        .separator()
-        .item(&open)
-        .item(&updates)
-        .quit_with_text("Quit Sontsa");
-    TrayIconBuilder::new()
+    menu.separator()
+        .item(&build_item(
+            app,
+            "Open Sontsa",
+            Some(SHOW_ACTION),
+            focus_main_window,
+        )?)
+        .item(&build_item(app, "Settings…", None, settings::open)?)
+        .item(&build_item(
+            app,
+            "Check for Updates…",
+            None,
+            check_for_updates,
+        )?)
+        .quit_with_text("Quit Sontsa")
+        .build()
+}
+
+/// Adds the app icon with its menu to the system menu bar.
+pub fn create(app: &AppHandle) -> tauri::Result<()> {
+    TrayIconBuilder::with_id(TRAY_ID)
         .icon_templated(include_image!("icons/tray.png"))
         .tooltip("Sontsa")
-        .menu(&menu.build()?)
+        .menu(&build_menu(app)?)
         .build(app)?;
     Ok(())
+}
+
+/// Builds the menu again, so that it shows the current shortcuts.
+pub fn refresh(app: &AppHandle) {
+    let result = build_menu(app).and_then(|menu| match app.tray_by_id(TRAY_ID) {
+        Some(tray) => tray.set_menu(Some(menu)),
+        None => Ok(()),
+    });
+    if let Err(error) = result {
+        eprintln!("Failed to update the menu bar: {error}");
+    }
 }
