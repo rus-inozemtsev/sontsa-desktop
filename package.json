@@ -1,7 +1,7 @@
 {
   "name": "sontsa-desktop",
   "private": true,
-  "version": "0.4.1",
+  "version": "0.5.0",
   "license": "LicenseRef-PolyForm-Strict-1.0.0-with-additional-permissions",
   "type": "module",
   "scripts": {
