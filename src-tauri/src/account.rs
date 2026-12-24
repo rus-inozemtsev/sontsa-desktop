@@ -50,14 +50,19 @@ fn into_text(error: impl Display) -> String {
     error.to_string()
 }
 
-/// Returns the text of an error of the sign-in for the user and logs its description.
-fn describe_error(error: Error) -> String {
-    eprintln!("The sign-in failed: {error}");
+/// Text for the user when the sign-in fails.
+const SIGN_IN_ERROR: &str = "The sign-in did not work. Try again.";
+
+/// Text for the user when the account cannot be used or left.
+const ACCOUNT_ERROR: &str = "The sign-in server did not accept the request. Try again.";
+
+/// Returns the text of an error of the account for the user and logs its description.
+fn describe_error(error: Error, text: &str) -> String {
+    eprintln!("The request of the account failed: {error}");
     match error {
-        Error::Offline => "There is no connection to the sign-in server.",
-        _ => "The sign-in did not work. Try again.",
+        Error::Offline => "There is no connection to the sign-in server.".into(),
+        _ => text.into(),
     }
-    .into()
 }
 
 /// Runs an action on a thread where it can block.
@@ -101,7 +106,7 @@ fn load_profile(app: &AppHandle) -> Result<Profile, String> {
     let result = ACCOUNT
         .request_profile()
         .or_else(|_| ACCOUNT.request_profile())
-        .map_err(describe_error)
+        .map_err(|error| describe_error(error, SIGN_IN_ERROR))
         .and_then(|profile| store(app, &profile).map(|()| profile));
     if result.is_err()
         && let Err(error) = ACCOUNT
@@ -141,7 +146,7 @@ pub async fn sign_in(app: AppHandle) -> Result<Option<Profile>, String> {
         });
         match result {
             Err(Error::SignInCancelled) => return Ok(None),
-            result => result.map_err(describe_error)?,
+            result => result.map_err(|error| describe_error(error, SIGN_IN_ERROR))?,
         }
         let profile = load_profile(&app)?;
         focus_main_window(&app);
@@ -164,7 +169,9 @@ pub async fn get_access_token(app: AppHandle, is_renewed: bool) -> Result<Option
         }
         match result {
             Err(Error::SignedOut) => forget(&app).map(|()| None),
-            result => result.map(Some).map_err(describe_error),
+            result => result
+                .map(Some)
+                .map_err(|error| describe_error(error, ACCOUNT_ERROR)),
         }
     })
     .await
@@ -174,7 +181,9 @@ pub async fn get_access_token(app: AppHandle, is_renewed: bool) -> Result<Option
 #[tauri::command]
 pub async fn sign_out(app: AppHandle) -> Result<(), String> {
     run(move || {
-        ACCOUNT.sign_out().map_err(describe_error)?;
+        ACCOUNT
+            .sign_out()
+            .map_err(|error| describe_error(error, ACCOUNT_ERROR))?;
         forget(&app)
     })
     .await
