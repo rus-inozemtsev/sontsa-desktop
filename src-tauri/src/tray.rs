@@ -3,7 +3,7 @@
 //! @see https://docs.rs/tauri/latest/tauri/tray/struct.TrayIconBuilder.html
 
 use tauri::{
-    AppHandle, Emitter, Wry, include_image,
+    AppHandle, Wry, include_image,
     menu::{Menu, MenuBuilder, MenuItem, MenuItemBuilder},
     tray::TrayIconBuilder,
 };
@@ -17,17 +17,6 @@ use crate::{
 
 /// Id of the icon in the menu bar.
 const TRAY_ID: &str = "main";
-
-/// Event that asks the interface to check for a new version.
-const UPDATE_CHECK_EVENT: &str = "update-check-requested";
-
-/// Shows the main window and asks it to check for a new version.
-fn check_for_updates(app: &AppHandle) {
-    focus_main_window(app);
-    if let Err(error) = app.emit(UPDATE_CHECK_EVENT, ()) {
-        eprintln!("Failed to request the check for updates: {error}");
-    }
-}
 
 /// Creates a menu item.
 ///
@@ -70,7 +59,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             app,
             "Check for Updates…",
             None,
-            check_for_updates,
+            plotno_updater::check,
         )?)
         .quit_with_text("Quit Sontsa")
         .build()

@@ -124,14 +124,20 @@ fn store(app: &AppHandle, shortcuts: &Shortcuts) -> Result<(), Box<dyn std::erro
     Ok(())
 }
 
-/// Restarts the app and leaves a mark, so that the new process shows the window.
-pub fn restart(app: &AppHandle) {
+/// Leaves a mark of a restart, so that the new process shows the window.
+pub fn mark_restart(app: &AppHandle) {
     let result = app.path().app_config_dir().map(|folder| {
         fs::create_dir_all(&folder).and_then(|_| fs::write(folder.join(RESTART_FILE), []))
     });
     if !matches!(result, Ok(Ok(()))) {
         eprintln!("Failed to mark the restart: {result:?}");
     }
+}
+
+/// Restarts the app and shows its window again.
+#[cfg(target_os = "macos")]
+pub fn restart(app: &AppHandle) {
+    mark_restart(app);
     app.restart();
 }
 

@@ -1,13 +1,7 @@
 import { Editor } from "./Editor";
-import { UpdateBanner } from "./UpdateBanner";
 
 function App() {
-  return (
-    <>
-      <Editor />
-      <UpdateBanner />
-    </>
-  );
+  return <Editor />;
 }
 
 export default App;

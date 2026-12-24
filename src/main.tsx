@@ -4,8 +4,10 @@ import App from "./App";
 import { watchAppearance } from "./appearance";
 import { loadSettings } from "./settings";
 import { loadCanvasFont } from "./canvasFont";
+import { watchUpdates } from "./updates";
 
 watchAppearance();
+watchUpdates();
 loadSettings().catch((error) =>
   console.error("Failed to load the settings:", error),
 );

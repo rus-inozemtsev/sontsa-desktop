@@ -67,9 +67,6 @@ export const PASTE_SHORTCUT: ShortcutHint = {
   action: "Paste an image",
 };
 
-/** Label of the shortcut that installs an update. */
-export const UPDATE_KEYS = byPlatform("⌘U", "Ctrl+U");
-
 /** Label of the shortcut that moves the focus to the chat. */
 export const CHAT_KEYS = byPlatform("⌘J", "Ctrl+J");
 
@@ -147,7 +144,14 @@ export const SHORTCUT_GROUPS: { title: string; hints: ShortcutHint[] }[] = [
       { keys: byPlatform("⌘1", "Ctrl+Shift+1"), action: "Actual size" },
       { keys: byPlatform("⌘+ ⌘−", "Ctrl++ Ctrl+−"), action: "Zoom" },
       { keys: CHAT_KEYS, action: "Go to the chat" },
-      { keys: UPDATE_KEYS, action: "Install the update" },
+      {
+        keys: byPlatform("⌘U", "Ctrl+U"),
+        action: "Install or find an update",
+      },
+      {
+        keys: byPlatform("⌥⌘U", "Ctrl+Alt+U"),
+        action: "Hide the update message",
+      },
       { keys: byPlatform("⌘,", "Ctrl+,"), action: "Settings" },
       { keys: byPlatform("? ⌘/", "? Ctrl+/"), action: "This list" },
     ],

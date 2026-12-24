@@ -4,7 +4,7 @@
  * @see https://react.dev/reference/react/useEffect
  */
 import { useEffect, useState } from "react";
-import { emit, listen } from "@tauri-apps/api/event";
+import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { RetentionField } from "@/RetentionField";
 import { setLaunchAtLogin, setShortcut, useSettings } from "@/settings";
 import { ShortcutField } from "@/ShortcutField";
 import { GLOBAL_ACTIONS, isSettingsShortcut } from "@/shortcuts";
-import { UPDATE_CHECK_EVENT } from "@/UpdateBanner";
+import { checkForUpdates } from "@/updates";
 import { WindowDialog } from "@/WindowDialog";
 
 /** Address of the documentation. */
@@ -57,10 +57,10 @@ export function SettingsDialog() {
   }
 
   /** Closes the settings and asks to check for a new version. */
-  async function checkForUpdates() {
+  async function closeAndCheck() {
     setIsOpen(false);
     try {
-      await emit(UPDATE_CHECK_EVENT);
+      await checkForUpdates();
     } catch (cause) {
       await showError(cause, "Failed to check for updates");
     }
@@ -136,7 +136,7 @@ export function SettingsDialog() {
           >
             Docs
           </Button>
-          <Button variant="outline" size="sm" onClick={checkForUpdates}>
+          <Button variant="outline" size="sm" onClick={closeAndCheck}>
             Check for updates
           </Button>
         </section>

@@ -96,7 +96,9 @@ If the build fails, no commit or tag is created. Run `git restore package.json` 
 
 ## Updates
 
-The app checks the latest GitHub release at the start, at a regular interval, after the computer wakes up and when the window gets the focus. It downloads a new version in the background and then shows a message with the **Restart** button. **Later** hides the message for a while. The button, or `Cmd+U` on macOS and `Ctrl+U` on Windows, installs the new version and restarts the app. At its first start, a new version comes to the front. The regular check is off in development mode. **Check for Updates…** in the macOS menu bar checks at once.
+The app checks the latest GitHub release at the start, at a regular interval, after the computer wakes up and when the window gets the focus. A message in the lower right corner shows the current and the new version. **Update** downloads and installs the new version and restarts the app, **Hide** hides the message until a later check or the next start. Before the restart the app saves the open picture; if that fails, it does not restart. At its first start, a new version comes to the front. The regular check is off in development mode. **Check for Updates…** in the macOS menu bar and **Check for updates** in the settings check at once.
+
+The updates come from the shared library [plotno-updater](https://github.com/rus-inozemtsev/plotno-updater). To take its new version, change the tag in `src-tauri/Cargo.toml`.
 
 ## Window
 
@@ -259,7 +261,8 @@ Shortcuts inside the app window. Tools and colors are numbered from left to righ
 | `Option+Cmd+]`    | `Ctrl+Alt+]`               | Moves the selected shape to the top                         |
 | `Option+Cmd+[`    | `Ctrl+Alt+[`               | Moves the selected shape to the bottom                      |
 | `?` or `Cmd+/`    | `?` or `Ctrl+/`            | Opens or closes the list of shortcuts                       |
-| `Cmd+U`           | `Ctrl+U`                   | Installs the downloaded update                              |
+| `Cmd+U`           | `Ctrl+U`                   | Installs the update or checks for it                        |
+| `Option+Cmd+U`    | `Ctrl+Alt+U`               | Hides the message about the update                          |
 | `Cmd+,`           | `Ctrl+,`                   | Opens or closes the settings                                |
 
 Objects of the canvas, on both systems. The arrow keys use `Option` on macOS and `Alt` on Windows.

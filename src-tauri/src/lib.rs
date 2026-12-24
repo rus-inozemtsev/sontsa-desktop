@@ -1,7 +1,7 @@
 //! @see https://v2.tauri.app/develop/calling-frontend/
 //! @see https://v2.tauri.app/plugin/global-shortcut/
 //! @see https://v2.tauri.app/plugin/autostart/
-//! @see https://v2.tauri.app/plugin/updater/
+//! @see https://github.com/rus-inozemtsev/plotno-updater#use
 //! @see https://v2.tauri.app/plugin/window-state/
 //! @see https://docs.rs/tauri/latest/tauri/enum.RunEvent.html
 //! @see https://docs.rs/tauri/latest/tauri/struct.AppHandle.html#method.restart
@@ -39,8 +39,17 @@ use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_window_state::StateFlags;
 
 /// Language of the interface.
-#[cfg(target_os = "macos")]
+#[cfg(desktop)]
 const LANGUAGE: &str = "en";
+
+/// Settings of the updates.
+#[cfg(desktop)]
+const UPDATES: plotno_updater::Options = plotno_updater::Options {
+    windows: &["main"],
+    language: || LANGUAGE,
+    show_window: focus_main_window,
+    website: None,
+};
 
 /// Event that delivers a new screenshot to the editor as a data URL.
 #[cfg(target_os = "macos")]
@@ -128,13 +137,11 @@ fn send_screenshot(app: &AppHandle, capture: screenshot::Capture) {
     });
 }
 
-/// Restarts the app.
+/// Marks the restart that follows the installation of a new version.
+#[cfg(desktop)]
 #[tauri::command]
-fn restart(app: tauri::AppHandle) {
-    #[cfg(desktop)]
-    settings::restart(&app);
-    #[cfg(mobile)]
-    app.restart();
+fn mark_restart(app: AppHandle) {
+    settings::mark_restart(&app);
 }
 
 /// Brings the app to the front while another app is active.
@@ -184,7 +191,7 @@ pub fn run() {
     }
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
-    let builder = builder.plugin(
+    let builder = plotno_updater::attach(builder, UPDATES).plugin(
         tauri_plugin_window_state::Builder::new()
             .with_state_flags(get_saved_state())
             .build(),
@@ -208,9 +215,10 @@ pub fn run() {
             chat::stop_chat,
             clipboard::copy_png,
             export::save_png,
+            #[cfg(desktop)]
+            mark_restart,
             #[cfg(target_os = "macos")]
             opened::take_opened_pictures,
-            restart,
             scheme::is_scheme_supported,
             scheme::open_app,
             #[cfg(desktop)]
@@ -245,7 +253,6 @@ pub fn run() {
                     std::process::exit(0);
                 }
                 app.plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
-                app.plugin(tauri_plugin_updater::Builder::new().build())?;
                 app.plugin(tauri_plugin_autostart::init(
                     MacosLauncher::LaunchAgent,
                     Some(vec![settings::LOGIN_ARGUMENT]),
