@@ -2,6 +2,7 @@
 //!
 //! @see https://github.com/rus-inozemtsev/plotno-desktop#sign-in
 //! @see https://docs.rs/tauri/latest/tauri/async_runtime/fn.spawn_blocking.html
+//! @see https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Schemes/data
 
 use std::{
     fmt::Display,
@@ -10,6 +11,7 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
+use base64::{Engine, prelude::BASE64_STANDARD};
 use plotno_desktop::{
     account::{Account, Options},
     error::Error,
@@ -46,11 +48,32 @@ static ACCOUNT: Account = Account::new(Options {
 /// Number of changes of the saved profile. The lock also prevents parallel changes of the file.
 static REVISION: Mutex<u64> = Mutex::new(0);
 
-/// Name and email of the signed-in user.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// Description of the user from the auth service.
+#[derive(Deserialize)]
+struct Description {
+    name: Option<String>,
+    email: String,
+    /// Address of the avatar.
+    picture: Option<String>,
+}
+
+/// Signed-in user as the app keeps them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Profile {
     name: Option<String>,
     email: String,
+    #[serde(flatten)]
+    avatar: Option<Avatar>,
+}
+
+/// Downloaded avatar.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Avatar {
+    /// Address from which the avatar was downloaded.
+    #[serde(rename = "pictureAddress")]
+    address: String,
+    /// Avatar as a data URL.
+    picture: String,
 }
 
 /// Returns the text of an error.
@@ -129,14 +152,56 @@ fn forget(app: &AppHandle) -> Result<(), String> {
     delete(app)
 }
 
+/// Makes a profile from the description of the user.
+///
+/// - keeps the saved avatar if its address has not changed
+/// - otherwise downloads the avatar
+/// - keeps the saved avatar if the download fails, and logs the failure
+fn build_profile(
+    description: Description,
+    saved: Option<Avatar>,
+    download: impl FnOnce(&str) -> Result<Option<Vec<u8>>, Error>,
+) -> Profile {
+    let avatar = description.picture.and_then(|address| {
+        if saved
+            .as_ref()
+            .is_some_and(|avatar| avatar.address == address)
+        {
+            return saved;
+        }
+        match download(&address) {
+            Ok(content) => content.map(|content| Avatar {
+                address,
+                picture: format!("data:image/webp;base64,{}", BASE64_STANDARD.encode(content)),
+            }),
+            Err(error) => {
+                eprintln!("Failed to download the avatar: {error}");
+                saved
+            }
+        }
+    });
+    Profile {
+        name: description.name,
+        email: description.email,
+        avatar,
+    }
+}
+
+/// Requests the profile of the user with the avatar.
+fn request_profile(saved: Option<Avatar>) -> Result<Profile, Error> {
+    let description = ACCOUNT.request_profile()?;
+    Ok(build_profile(description, saved, |address| {
+        ACCOUNT.request_avatar(address)
+    }))
+}
+
 /// Requests and saves the profile of the user who has just signed in.
 ///
 /// - repeats the request once after a failure
 /// - signs the user out and deletes the previous profile if there is no new one
 fn load_profile(app: &AppHandle) -> Result<Profile, String> {
-    let result = ACCOUNT
-        .request_profile()
-        .or_else(|_| ACCOUNT.request_profile())
+    let result = request_profile(None)
+        .or_else(|_| request_profile(None))
         .map_err(|error| describe_error(error, SIGN_IN_ERROR))
         .and_then(|profile| {
             let mut revision = lock_profile();
@@ -168,8 +233,11 @@ pub fn get_account(app: AppHandle) -> Result<Option<Profile>, String> {
 #[tauri::command]
 pub async fn refresh_account(app: AppHandle) -> Result<Option<Profile>, String> {
     run(move || {
-        let started_at = *lock_profile();
-        let result = ACCOUNT.request_profile::<Profile>();
+        let (started_at, saved) = {
+            let revision = lock_profile();
+            (*revision, read(&app)?)
+        };
+        let result = request_profile(saved.and_then(|profile| profile.avatar));
         let mut revision = lock_profile();
         if *revision == started_at {
             match result {
@@ -242,4 +310,72 @@ pub async fn sign_out(app: AppHandle) -> Result<(), String> {
         forget(&app)
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Creates the description of a user with an address of the avatar.
+    fn describe(picture: Option<&str>) -> Description {
+        Description {
+            name: Some("Ann".into()),
+            email: "ann@example.com".into(),
+            picture: picture.map(Into::into),
+        }
+    }
+
+    /// Creates a saved avatar.
+    fn save(address: &str) -> Option<Avatar> {
+        Some(Avatar {
+            address: address.into(),
+            picture: "data:image/webp;base64,b2xk".into(),
+        })
+    }
+
+    #[test]
+    fn downloads_a_new_avatar() {
+        let profile = build_profile(describe(Some("/2")), save("/1"), |address| {
+            assert_eq!(address, "/2");
+            Ok(Some(b"new".to_vec()))
+        });
+        let avatar = profile.avatar.unwrap();
+        assert_eq!(avatar.address, "/2");
+        assert_eq!(avatar.picture, "data:image/webp;base64,bmV3");
+    }
+
+    #[test]
+    fn keeps_the_avatar_with_the_same_address() {
+        let profile = build_profile(describe(Some("/1")), save("/1"), |_| unreachable!());
+        assert_eq!(profile.avatar, save("/1"));
+    }
+
+    #[test]
+    fn keeps_the_avatar_after_a_failure() {
+        let profile = build_profile(describe(Some("/2")), save("/1"), |_| Err(Error::Offline));
+        assert_eq!(profile.avatar, save("/1"));
+    }
+
+    #[test]
+    fn forgets_a_removed_avatar() {
+        let removed = build_profile(describe(None), save("/1"), |_| unreachable!());
+        assert_eq!(removed.avatar, None);
+        let replaced = build_profile(describe(Some("/2")), save("/1"), |_| Ok(None));
+        assert_eq!(replaced.avatar, None);
+    }
+
+    #[test]
+    fn reads_profiles_with_and_without_an_avatar() {
+        let old = r#"{"name":"Ann","email":"ann@example.com"}"#;
+        let profile: Profile = serde_json::from_str(old).unwrap();
+        assert_eq!(profile.avatar, None);
+        assert_eq!(serde_json::to_string(&profile).unwrap(), old);
+        let profile = Profile {
+            avatar: save("/1"),
+            ..profile
+        };
+        let text = serde_json::to_string(&profile).unwrap();
+        assert!(text.contains(r#""picture":"data:image/webp;base64,b2xk""#));
+        assert_eq!(serde_json::from_str::<Profile>(&text).unwrap(), profile);
+    }
 }
