@@ -174,6 +174,7 @@ The app helps to finish the installation. The installation, the sign-in and the 
 
 - Paste an image or drop image files on the window to add them as new layers of the open picture
 - Double-click a text with the selection tool to edit it
+- Double-click an arrow with the selection tool to write a label on it. The label moves with the arrow, and an empty text removes it
 - Press the crop button to crop the selected image, or the top one if no image is selected: draw a frame, drag it from the inside to move it or drag its corners to resize it, then press `Enter` to apply or `Esc` to cancel
 - Press the crop button again and then **Reset** to restore the whole image
 
@@ -219,7 +220,7 @@ Sontsa works without an account. Captures, the canvas, the recent pictures, copy
 If [Claude Code](https://code.claude.com/docs/en/setup) is installed, a chat with Claude appears to the right of the canvas. The last button of the toolbar shows and hides it. In a narrow window the chat is hidden at first and covers the canvas when you open it. The app looks for the `claude` command when it starts. If only the Claude desktop app is installed, a line at the bottom of the canvas links to the installation page of Claude Code; it can be closed permanently. Without both, there is no chat.
 
 - Claude sees the canvas: a picture of it is sent together with your message if the canvas is not empty and has changed since the last sent picture. The chat does not show this picture
-- Claude can change the texts that you added to the canvas, for example to correct typos. The position, the color and the size of a text stay the same. Claude can also move the objects of the canvas, for example place the arrows closer to the buttons on a screenshot. The color and the outline width stay the same. To undo the last changes, use the undo shortcut or ask Claude to put everything back as it was. Text inside a screenshot is a part of the picture and cannot be changed
+- Claude can change the texts that you added to the canvas and the labels of the arrows, for example to correct typos. The position, the color and the size of a text stay the same. Claude can also move the objects of the canvas, for example place the arrows closer to the buttons on a screenshot. The color and the outline width stay the same. To undo the last changes, use the undo shortcut or ask Claude to put everything back as it was. Text inside a screenshot is a part of the picture and cannot be changed
 - `Enter` sends the message, `Shift+Enter` starts a new line
 - The button at the top of the panel starts a new chat. Chats are not saved
 - If you are not signed in, **Sign in** opens the sign-in page of Claude Code in the browser. Sontsa does not read or store the account data
@@ -284,14 +285,14 @@ Shortcuts inside the app window. Tools and colors are numbered from left to righ
 
 Objects of the canvas, on both systems. The arrow keys use `Option` on macOS and `Alt` on Windows.
 
-| Shortcut                | Action                                                                                                             |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `Tab`, `Shift+Tab`      | Selects the next or the previous object. After the last one the focus goes to the buttons and the chat             |
-| Arrow keys              | Move the selected object or the crop frame. If nothing is selected, they move the canvas                           |
-| `Option` + arrow keys   | Resize the selected object or the crop frame, or move the tip of an arrow                                          |
-| `Shift` with arrow keys | Makes the step larger                                                                                              |
-| `Enter`                 | Adds a shape or a text in the center of the canvas with the active tool, edits the selected text, applies the crop |
-| `Delete`                | Deletes the selected object                                                                                        |
+| Shortcut                | Action                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Tab`, `Shift+Tab`      | Selects the next or the previous object. After the last one the focus goes to the buttons and the chat                                                |
+| Arrow keys              | Move the selected object or the crop frame. If nothing is selected, they move the canvas                                                              |
+| `Option` + arrow keys   | Resize the selected object or the crop frame, or move the tip of an arrow                                                                             |
+| `Shift` with arrow keys | Makes the step larger                                                                                                                                 |
+| `Enter`                 | Adds a shape or a text in the center of the canvas with the active tool, edits the selected text or the label of the selected arrow, applies the crop |
+| `Delete`                | Deletes the selected object                                                                                                                           |
 
 In the list of the recent pictures, on both systems:
 
