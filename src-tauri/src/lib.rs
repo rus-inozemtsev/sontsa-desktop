@@ -210,6 +210,8 @@ pub fn run() {
             #[cfg(desktop)]
             account::get_account,
             #[cfg(desktop)]
+            account::refresh_account,
+            #[cfg(desktop)]
             account::sign_in,
             #[cfg(desktop)]
             account::sign_out,

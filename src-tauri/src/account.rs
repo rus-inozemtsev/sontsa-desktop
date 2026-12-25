@@ -3,7 +3,12 @@
 //! @see https://github.com/rus-inozemtsev/plotno-desktop#sign-in
 //! @see https://docs.rs/tauri/latest/tauri/async_runtime/fn.spawn_blocking.html
 
-use std::{fmt::Display, fs, io, path::PathBuf};
+use std::{
+    fmt::Display,
+    fs, io,
+    path::PathBuf,
+    sync::{Mutex, MutexGuard, PoisonError},
+};
 
 use plotno_desktop::{
     account::{Account, Options},
@@ -37,6 +42,9 @@ static ACCOUNT: Account = Account::new(Options {
         "dev.sontsa.desktop"
     },
 });
+
+/// Number of changes of the saved profile. The lock also prevents parallel changes of the file.
+static REVISION: Mutex<u64> = Mutex::new(0);
 
 /// Name and email of the signed-in user.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -80,6 +88,11 @@ fn file_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(folder.join(FILE_NAME))
 }
 
+/// Locks the saved profile.
+fn lock_profile() -> MutexGuard<'static, u64> {
+    REVISION.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Writes the profile to the file.
 fn store(app: &AppHandle, profile: &Profile) -> Result<(), String> {
     let path = file_path(app)?;
@@ -90,12 +103,30 @@ fn store(app: &AppHandle, profile: &Profile) -> Result<(), String> {
     fs::write(path, content).map_err(into_text)
 }
 
-/// Deletes the profile from this computer.
-fn forget(app: &AppHandle) -> Result<(), String> {
+/// Reads the profile from the file, or returns nothing if there is no file.
+fn read(app: &AppHandle) -> Result<Option<Profile>, String> {
+    match fs::read(file_path(app)?) {
+        Ok(content) => serde_json::from_slice(&content)
+            .map(Some)
+            .map_err(into_text),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(into_text(error)),
+    }
+}
+
+/// Deletes the file with the profile.
+fn delete(app: &AppHandle) -> Result<(), String> {
     match fs::remove_file(file_path(app)?) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(into_text(error)),
         _ => Ok(()),
     }
+}
+
+/// Deletes the profile from this computer.
+fn forget(app: &AppHandle) -> Result<(), String> {
+    let mut revision = lock_profile();
+    *revision += 1;
+    delete(app)
 }
 
 /// Requests and saves the profile of the user who has just signed in.
@@ -107,7 +138,11 @@ fn load_profile(app: &AppHandle) -> Result<Profile, String> {
         .request_profile()
         .or_else(|_| ACCOUNT.request_profile())
         .map_err(|error| describe_error(error, SIGN_IN_ERROR))
-        .and_then(|profile| store(app, &profile).map(|()| profile));
+        .and_then(|profile| {
+            let mut revision = lock_profile();
+            *revision += 1;
+            store(app, &profile).map(|()| profile)
+        });
     if result.is_err()
         && let Err(error) = ACCOUNT
             .sign_out()
@@ -122,13 +157,33 @@ fn load_profile(app: &AppHandle) -> Result<Profile, String> {
 /// Returns the saved profile, or nothing if the user is not signed in.
 #[tauri::command]
 pub fn get_account(app: AppHandle) -> Result<Option<Profile>, String> {
-    match fs::read(file_path(&app)?) {
-        Ok(content) => serde_json::from_slice(&content)
-            .map(Some)
-            .map_err(into_text),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(into_text(error)),
-    }
+    read(&app)
+}
+
+/// Requests the profile again and returns the saved one.
+///
+/// - replaces the saved profile, unless the user has signed in or out during the request
+/// - deletes the profile and returns nothing if the user is not signed in any more
+/// - keeps the profile after any other failure and logs it
+#[tauri::command]
+pub async fn refresh_account(app: AppHandle) -> Result<Option<Profile>, String> {
+    run(move || {
+        let started_at = *lock_profile();
+        let result = ACCOUNT.request_profile::<Profile>();
+        let mut revision = lock_profile();
+        if *revision == started_at {
+            match result {
+                Ok(profile) => store(&app, &profile)?,
+                Err(Error::SignedOut) => {
+                    *revision += 1;
+                    delete(&app)?;
+                }
+                Err(error) => eprintln!("Failed to refresh the profile: {error}"),
+            }
+        }
+        read(&app)
+    })
+    .await
 }
 
 /// Signs the user in through the browser.
