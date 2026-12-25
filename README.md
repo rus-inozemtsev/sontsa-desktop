@@ -101,10 +101,10 @@ The updates come from the shared library [plotno-updater](https://github.com/rus
 
 ## Window
 
-- The toolbar and the top of the left panel replace the system title bar on macOS: drag their empty part to move the window, double-click it to zoom the window. On Windows the system title bar stays
+- A header with the name of the app replaces the system title bar on macOS: drag it or an empty part of the toolbar to move the window, double-click it to zoom the window. On Windows the system title bar stays
 - Closing the window on macOS hides it. Click the icon in the Dock, press `Ctrl+Option+Cmd+Space` or choose **Open Sontsa** in the menu bar to show it again
 - The app remembers the size and the position of the window
-- The panel at the left edge holds the recent pictures and the menu of the profile. The button at its top makes it compact: small pictures and the avatar stay
+- The panel at the left edge holds the recent pictures and the menu of the profile. The first button of the toolbar makes it compact: small pictures and the avatar stay
 
 The colors and sizes come from `web/app/plotno.css` of the site repository, which is shared by all plotno products. Do not change this copy.
 
@@ -216,7 +216,7 @@ Sontsa works without an account. Captures, the canvas, the recent pictures, copy
 
 ## Chat
 
-If [Claude Code](https://code.claude.com/docs/en/setup) is installed, a chat with Claude appears to the right of the canvas. The app looks for the `claude` command when it starts. If only the Claude desktop app is installed, a line at the bottom of the canvas links to the installation page of Claude Code; it can be closed permanently. Without both, there is no chat.
+If [Claude Code](https://code.claude.com/docs/en/setup) is installed, a chat with Claude appears to the right of the canvas. The last button of the toolbar shows and hides it. In a narrow window the chat is hidden at first and covers the canvas when you open it. The app looks for the `claude` command when it starts. If only the Claude desktop app is installed, a line at the bottom of the canvas links to the installation page of Claude Code; it can be closed permanently. Without both, there is no chat.
 
 - Claude sees the canvas: a picture of it is sent together with your message if the canvas is not empty and has changed since the last sent picture. The chat does not show this picture
 - Claude can change the texts that you added to the canvas, for example to correct typos. The position, the color and the size of a text stay the same. Claude can also move the objects of the canvas, for example place the arrows closer to the buttons on a screenshot. The color and the outline width stay the same. To undo the last changes, use the undo shortcut or ask Claude to put everything back as it was. Text inside a screenshot is a part of the picture and cannot be changed
@@ -249,30 +249,31 @@ Press `?` or the keyboard button at the bottom of the canvas to see the list of 
 
 Shortcuts inside the app window. Tools and colors are numbered from left to right in the toolbar.
 
-| macOS             | Windows                    | Action                                                      |
-| ----------------- | -------------------------- | ----------------------------------------------------------- |
-| `Ctrl+<number>`   | `Ctrl+<number>`            | Activates a tool                                            |
-| `Option+<number>` | `Alt+<number>`             | Activates a color                                           |
-| `Ctrl+8`          | `Ctrl+8`                   | Crops an image                                              |
-| `Ctrl+S`          | `Ctrl+S`                   | Saves the picture as a PNG file                             |
-| Double `Esc`      | Double `Esc`               | Activates the selection tool                                |
-| `Cmd+A`           | `Ctrl+A`                   | Selects the whole canvas                                    |
-| `Cmd+C`           | `Ctrl+C`                   | Copies the selected canvas as a picture                     |
-| `Shift+Cmd+L`     | `Ctrl+Shift+L`             | Shares the picture and copies the link                      |
-| `Cmd+B`           | `Ctrl+B`                   | Makes the left panel wide or compact                        |
-| `Cmd+N`           | `Ctrl+N`                   | Starts an empty canvas                                      |
-| `Cmd+↑`, `Cmd+↓`  | `Ctrl+↑`, `Ctrl+↓`         | Opens a newer or an older picture                           |
-| `Cmd+J`           | `Ctrl+J`                   | Moves the focus to the chat; `Esc` returns it to the canvas |
-| `Cmd+Z`           | `Ctrl+Z`                   | Undoes the last change of the canvas                        |
-| `Shift+Cmd+Z`     | `Ctrl+Shift+Z` or `Ctrl+Y` | Redoes the undone change                                    |
-| `Cmd+]`           | `Ctrl+]`                   | Moves the selected shape one layer up                       |
-| `Cmd+[`           | `Ctrl+[`                   | Moves the selected shape one layer down                     |
-| `Option+Cmd+]`    | `Ctrl+Alt+]`               | Moves the selected shape to the top                         |
-| `Option+Cmd+[`    | `Ctrl+Alt+[`               | Moves the selected shape to the bottom                      |
-| `?` or `Cmd+/`    | `?` or `Ctrl+/`            | Opens or closes the list of shortcuts                       |
-| `Cmd+U`           | `Ctrl+U`                   | Installs the update or checks for it                        |
-| `Option+Cmd+U`    | `Ctrl+Alt+U`               | Hides the message about the update                          |
-| `Cmd+,`           | `Ctrl+,`                   | Opens or closes the settings                                |
+| macOS             | Windows                    | Action                                                                   |
+| ----------------- | -------------------------- | ------------------------------------------------------------------------ |
+| `Ctrl+<number>`   | `Ctrl+<number>`            | Activates a tool                                                         |
+| `Option+<number>` | `Alt+<number>`             | Activates a color                                                        |
+| `Ctrl+8`          | `Ctrl+8`                   | Crops an image                                                           |
+| `Ctrl+S`          | `Ctrl+S`                   | Saves the picture as a PNG file                                          |
+| Double `Esc`      | Double `Esc`               | Activates the selection tool                                             |
+| `Cmd+A`           | `Ctrl+A`                   | Selects the whole canvas                                                 |
+| `Cmd+C`           | `Ctrl+C`                   | Copies the selected canvas as a picture                                  |
+| `Shift+Cmd+L`     | `Ctrl+Shift+L`             | Shares the picture and copies the link                                   |
+| `Cmd+B`           | `Ctrl+B`                   | Makes the left panel wide or compact                                     |
+| `Cmd+N`           | `Ctrl+N`                   | Starts an empty canvas                                                   |
+| `Cmd+↑`, `Cmd+↓`  | `Ctrl+↑`, `Ctrl+↓`         | Opens a newer or an older picture                                        |
+| `Cmd+J`           | `Ctrl+J`                   | Opens the chat and moves the focus to it; `Esc` returns it to the canvas |
+| `Cmd+Option+B`    | `Ctrl+Alt+B`               | Shows or hides the chat                                                  |
+| `Cmd+Z`           | `Ctrl+Z`                   | Undoes the last change of the canvas                                     |
+| `Shift+Cmd+Z`     | `Ctrl+Shift+Z` or `Ctrl+Y` | Redoes the undone change                                                 |
+| `Cmd+]`           | `Ctrl+]`                   | Moves the selected shape one layer up                                    |
+| `Cmd+[`           | `Ctrl+[`                   | Moves the selected shape one layer down                                  |
+| `Option+Cmd+]`    | `Ctrl+Alt+]`               | Moves the selected shape to the top                                      |
+| `Option+Cmd+[`    | `Ctrl+Alt+[`               | Moves the selected shape to the bottom                                   |
+| `?` or `Cmd+/`    | `?` or `Ctrl+/`            | Opens or closes the list of shortcuts                                    |
+| `Cmd+U`           | `Ctrl+U`                   | Installs the update or checks for it                                     |
+| `Option+Cmd+U`    | `Ctrl+Alt+U`               | Hides the message about the update                                       |
+| `Cmd+,`           | `Ctrl+,`                   | Opens or closes the settings                                             |
 
 Objects of the canvas, on both systems. The arrow keys use `Option` on macOS and `Alt` on Windows.
 
