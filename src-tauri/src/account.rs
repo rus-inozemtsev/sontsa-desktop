@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, async_runtime};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::{LANGUAGE, focus_main_window};
+use crate::{LANGUAGE, files::write_file, focus_main_window};
 
 /// Address of the auth API.
 const AUTH_URL: &str = match option_env!("SONTSA_AUTH_URL") {
@@ -28,7 +28,7 @@ const AUTH_URL: &str = match option_env!("SONTSA_AUTH_URL") {
     None => "https://auth.plotno.by/api/auth",
 };
 
-/// Name of the file with the name and the email of the user.
+/// Name of the file with the profile of the user.
 const FILE_NAME: &str = "account.json";
 
 /// Account of the user on this computer. A development build has its own keychain item.
@@ -123,7 +123,7 @@ fn store(app: &AppHandle, profile: &Profile) -> Result<(), String> {
         fs::create_dir_all(folder).map_err(into_text)?;
     }
     let content = serde_json::to_vec_pretty(profile).map_err(into_text)?;
-    fs::write(path, content).map_err(into_text)
+    write_file(&path, &content).map_err(into_text)
 }
 
 /// Reads the profile from the file, or returns nothing if there is no file.

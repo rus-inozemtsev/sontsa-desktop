@@ -17,6 +17,7 @@ mod capture_dialog;
 mod chat;
 mod clipboard;
 mod export;
+mod files;
 #[cfg(target_os = "macos")]
 mod help;
 #[cfg(target_os = "macos")]

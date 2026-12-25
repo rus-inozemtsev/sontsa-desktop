@@ -26,6 +26,8 @@ use tauri::{
     ipc::{InvokeBody, Request, Response},
 };
 
+use crate::files::write_file;
+
 /// Name of the directory with the pictures.
 const DIRECTORY: &str = "snapshots";
 
@@ -43,9 +45,6 @@ const RETENTION_FILE: &str = "snapshots.json";
 
 /// Name of the first source image without the extension.
 const FIRST_IMAGE: &str = "original";
-
-/// Ending of the name of a file that is being written.
-const UNFINISHED_SUFFIX: &str = ".tmp";
 
 /// Format of the directory name of a picture.
 const ID_FORMAT: &str = "%Y-%m-%d_%H-%M-%S";
@@ -110,15 +109,6 @@ struct Retention {
 struct Storage {
     pictures: PathBuf,
     deleted: PathBuf,
-}
-
-/// Writes a file so that it is either complete or absent.
-fn write_file(path: &Path, content: &[u8]) -> io::Result<()> {
-    let mut name = path.as_os_str().to_owned();
-    name.push(UNFINISHED_SUFFIX);
-    let unfinished = PathBuf::from(name);
-    fs::write(&unfinished, content)?;
-    fs::rename(unfinished, path)
 }
 
 /// Checks that an identifier contains only the characters of a directory name of a picture.
