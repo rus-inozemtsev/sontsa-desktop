@@ -174,7 +174,7 @@ The app helps to finish the installation. The installation, the sign-in and the 
 
 - Paste an image or drop image files on the window to add them as new layers of the open picture
 - Double-click a text with the selection tool to edit it
-- Double-click an arrow with the selection tool to write a label on it. The label moves with the arrow, and an empty text removes it
+- Double-click an arrow with the selection or the arrow tool to write a label on it. The label moves with the arrow, and an empty text removes it
 - Press the crop button to crop the selected image, or the top one if no image is selected: draw a frame, drag it from the inside to move it or drag its corners to resize it, then press `Enter` to apply or `Esc` to cancel
 - Press the crop button again and then **Reset** to restore the whole image
 
