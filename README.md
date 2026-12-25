@@ -232,18 +232,25 @@ The save button suggests a file name with the local date and time: `sontsa-scree
 
 ## Menu Bar
 
-The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of an area, a window or the screen and shows the shortcut of each action. The same menu shows the window, checks for updates and quits the app (macOS only).
+The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of the screen, or of an area or a window, and shows the shortcut of each action. The same menu shows the window, checks for updates and quits the app (macOS only).
 
 ## Keyboard Shortcuts
 
-`Ctrl+Option+Cmd` is the base for the default global shortcuts in this app: each one is this base plus one key. They can be changed in the settings.
+Global shortcuts work in any app and can be changed in the settings.
 
-| Shortcut                | Action                                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `Ctrl+Option+Cmd+Space` | Brings the app window to the front                                                                                        |
-| `Ctrl+Option+Cmd+0`     | Takes a screenshot of the screen with the mouse pointer and opens it as a new picture (macOS only)                        |
-| `Ctrl+Option+Cmd+9`     | Lets you click a window, takes a screenshot of it and opens it as a new picture; `Esc` cancels (macOS only)               |
-| `Ctrl+Option+Cmd+8`     | Lets you select an area of the screen, takes a screenshot of it and opens it as a new picture; `Esc` cancels (macOS only) |
+| Shortcut                | Action                                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `Shift+Cmd+8`           | Takes a screenshot of the screen with the mouse pointer (macOS only)                               |
+| `Shift+Cmd+9`           | Lets you select an area; `Space` switches between an area and a window, `Esc` cancels (macOS only) |
+| `Ctrl+Option+Cmd+Space` | Brings the app window to the front                                                                 |
+
+After a screenshot a small window asks what to do with it. The app that you work in stays active:
+
+| Shortcut | Action                                                      |
+| -------- | ----------------------------------------------------------- |
+| `Enter`  | Opens the screenshot in the editor as a new picture         |
+| `Cmd+C`  | Copies the screenshot to the clipboard and does not keep it |
+| `Esc`    | Discards the screenshot                                     |
 
 Press `?` or the keyboard button at the bottom of the canvas to see the list of shortcuts in the app.
 

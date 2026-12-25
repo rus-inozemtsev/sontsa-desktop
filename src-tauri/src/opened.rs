@@ -1,4 +1,4 @@
-//! Passes the pictures that other programs open in the app to the editor.
+//! Passes new pictures to the editor: screenshots and the files that other programs open in the app.
 //!
 //! @see https://docs.rs/tauri/latest/tauri/enum.RunEvent.html#variant.Opened
 //! @see https://v2.tauri.app/develop/calling-frontend/#event-system
@@ -40,33 +40,41 @@ fn read_picture(path: &Path) -> Result<String, Box<dyn Error>> {
     Ok(to_data_url(&picture))
 }
 
-/// Keeps the opened pictures for the editor.
+/// Passes pictures to the editor.
+///
+/// - keeps the data URLs until the editor takes them
+/// - tells the editor about them and brings the main window to the front
+pub fn deliver(app: &AppHandle, pictures: Vec<String>) {
+    app.state::<OpenedPictures>()
+        .0
+        .lock()
+        .unwrap()
+        .extend(pictures);
+    if let Err(error) = app.emit(OPENED_EVENT, ()) {
+        eprintln!("Failed to notify the editor: {error}");
+    }
+    focus_main_window(app);
+}
+
+/// Passes the opened files to the editor.
 ///
 /// - reads the files on a background thread
-/// - tells the editor about them and brings the main window to the front
 /// - logs an error if a file cannot be read
 pub fn receive(app: &AppHandle, urls: Vec<Url>) {
     let app = app.clone();
     thread::spawn(move || {
+        let mut pictures = Vec::new();
         for url in urls {
             let picture = url
                 .to_file_path()
                 .map_err(|()| "the address is not a file".into())
                 .and_then(|path| read_picture(&path));
             match picture {
-                Ok(picture) => app
-                    .state::<OpenedPictures>()
-                    .0
-                    .lock()
-                    .unwrap()
-                    .push(picture),
+                Ok(picture) => pictures.push(picture),
                 Err(error) => eprintln!("Failed to open a picture: {error}"),
             }
         }
-        if let Err(error) = app.emit(OPENED_EVENT, ()) {
-            eprintln!("Failed to notify the editor: {error}");
-        }
-        focus_main_window(&app);
+        deliver(&app, pictures);
     });
 }
 

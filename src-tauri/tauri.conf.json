@@ -24,6 +24,20 @@
         "backgroundColor": "#0a0a0a",
         "visible": false,
         "dragDropEnabled": false
+      },
+      {
+        "create": false,
+        "label": "capture",
+        "url": "capture",
+        "title": "Sontsa",
+        "width": 560,
+        "height": 360,
+        "resizable": false,
+        "fullscreen": false,
+        "visible": false,
+        "focus": false,
+        "acceptFirstMouse": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {

@@ -12,6 +12,8 @@
 
 #[cfg(desktop)]
 mod account;
+#[cfg(target_os = "macos")]
+mod capture_dialog;
 mod chat;
 mod clipboard;
 mod export;
@@ -50,15 +52,19 @@ const LANGUAGE: &str = "en";
 /// Settings of the updates.
 #[cfg(desktop)]
 const UPDATES: plotno_updater::Options = plotno_updater::Options {
-    windows: &["main"],
+    windows: &[MAIN_WINDOW],
     language: || LANGUAGE,
     show_window: focus_main_window,
     website: None,
 };
 
-/// Event that delivers a new screenshot to the editor as a data URL.
-#[cfg(target_os = "macos")]
-const SCREENSHOT_EVENT: &str = "screenshot-captured";
+/// Label of the main window.
+#[cfg(desktop)]
+const MAIN_WINDOW: &str = "main";
+
+/// Label of the window with the dialog that follows a screenshot.
+#[cfg(desktop)]
+const CAPTURE_WINDOW: &str = "capture";
 
 /// Selects the properties of the window that the app remembers.
 #[cfg(desktop)]
@@ -95,12 +101,16 @@ fn handle_event(app: &AppHandle, event: RunEvent) {
     let _ = (app, event);
 }
 
-/// Creates the hidden window from the settings of the app.
+/// Creates the hidden windows from the settings of the app.
 ///
-/// Call it when the data that the commands of the window read is ready.
+/// - runs when the data that the commands of the windows read is ready
+/// - creates the window with the dialog about a screenshot only on macOS
 #[cfg(desktop)]
-fn create_window(app: &AppHandle) -> tauri::Result<()> {
+fn create_windows(app: &AppHandle) -> tauri::Result<()> {
     for config in &app.config().app.windows {
+        if config.label == CAPTURE_WINDOW && !cfg!(target_os = "macos") {
+            continue;
+        }
         WebviewWindowBuilder::from_config(app, config)?.build()?;
     }
     Ok(())
@@ -113,7 +123,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
 /// - gives the window keyboard focus
 #[cfg(desktop)]
 fn focus_main_window(app: &AppHandle) {
-    let Some(window) = app.get_webview_window("main") else {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return;
     };
     let result = window
@@ -123,34 +133,6 @@ fn focus_main_window(app: &AppHandle) {
     if let Err(error) = result {
         eprintln!("Failed to focus the main window: {error}");
     }
-}
-
-/// Sends a new screenshot to the editor.
-///
-/// - checks the screen recording permission on a background thread
-/// - runs the capture function if the permission is granted
-/// - if there is an image — emits the screenshot event and brings the main window to the front
-/// - logs an error if a step fails
-#[cfg(target_os = "macos")]
-fn send_screenshot(app: &AppHandle, capture: screenshot::Capture) {
-    use tauri::Emitter;
-
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let send = || -> Result<(), Box<dyn std::error::Error>> {
-            if !screen_access::ensure(&app)? {
-                return Ok(());
-            }
-            if let Some(image) = capture()? {
-                app.emit(SCREENSHOT_EVENT, image)?;
-                focus_main_window(&app);
-            }
-            Ok(())
-        };
-        if let Err(error) = send() {
-            eprintln!("Failed to take a screenshot: {error}");
-        }
-    });
 }
 
 /// Marks the restart that follows the installation of a new version.
@@ -170,7 +152,7 @@ fn mark_restart(app: AppHandle) {
 #[tauri::command]
 fn activate(app: AppHandle) -> Result<(), String> {
     let is_visible = app
-        .get_webview_window("main")
+        .get_webview_window(MAIN_WINDOW)
         .is_some_and(|window| window.is_visible().unwrap_or(false));
     if !is_visible {
         return Ok(());
@@ -210,6 +192,7 @@ pub fn run() {
     let builder = plotno_updater::attach(builder, UPDATES).plugin(
         tauri_plugin_window_state::Builder::new()
             .with_state_flags(get_saved_state())
+            .with_denylist(&[CAPTURE_WINDOW])
             .build(),
     );
     #[cfg(target_os = "macos")]
@@ -231,6 +214,16 @@ pub fn run() {
             #[cfg(desktop)]
             account::sign_out,
             activate,
+            #[cfg(target_os = "macos")]
+            capture_dialog::close_capture,
+            #[cfg(target_os = "macos")]
+            capture_dialog::copy_capture,
+            #[cfg(target_os = "macos")]
+            capture_dialog::open_capture,
+            #[cfg(target_os = "macos")]
+            capture_dialog::read_capture,
+            #[cfg(target_os = "macos")]
+            capture_dialog::show_capture,
             chat::is_chat_available,
             chat::is_chat_signed_in,
             chat::send_chat_message,
@@ -287,7 +280,9 @@ pub fn run() {
                 }
                 #[cfg(target_os = "macos")]
                 tray::create(app)?;
-                create_window(app)?;
+                create_windows(app)?;
+                #[cfg(target_os = "macos")]
+                capture_dialog::create(app)?;
                 if !settings::is_hidden_start(app) {
                     focus_main_window(app);
                     #[cfg(target_os = "macos")]
