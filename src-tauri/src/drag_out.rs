@@ -2,6 +2,7 @@
 //!
 //! @see https://developer.apple.com/documentation/appkit/nsview/begindraggingsession(with:event:source:)
 //! @see https://developer.apple.com/documentation/appkit/nsdraggingsource
+//! @see https://developer.apple.com/documentation/appkit/nswindow/windownumber(at:belowwindowwithwindownumber:)
 //! @see https://docs.rs/objc2/latest/objc2/macro.define_class.html
 
 use std::{
@@ -25,6 +26,9 @@ const PREVIEW_SIZE: f64 = 160.0;
 
 /// Bit of the left button in the mask of the pressed mouse buttons.
 const LEFT_BUTTON: usize = 1;
+
+/// Point outside a window, in its coordinates.
+const OUTSIDE: NSPoint = NSPoint::new(-1.0, -1.0);
 
 /// Function that receives whether another app has accepted the file.
 type End = Box<dyn FnOnce(bool)>;
@@ -65,10 +69,11 @@ define_class!(
 
         /// Finishes the press in the view and tells whether another app has accepted the file.
         #[unsafe(method(draggingSession:endedAtPoint:operation:))]
-        fn end(&self, _session: &NSDraggingSession, _point: NSPoint, operation: NSDragOperation) {
-            release_button(&self.ivars().view);
+        fn end(&self, _session: &NSDraggingSession, point: NSPoint, operation: NSDragOperation) {
+            let is_accepted = operation != NSDragOperation::None;
+            release_button(&self.ivars().view, point, is_accepted);
             if let Some(end) = self.ivars().end.take() {
-                end(operation != NSDragOperation::None);
+                end(is_accepted);
             }
         }
     }
@@ -79,11 +84,11 @@ thread_local! {
     static SOURCE: RefCell<Option<Retained<DragSource>>> = const { RefCell::new(None) };
 }
 
-/// Creates an event of the left mouse button at the position of the pointer.
-fn create_event(window: &NSWindow, kind: NSEventType) -> Option<Retained<NSEvent>> {
+/// Creates an event of the left mouse button at a point of a window.
+fn create_event(window: &NSWindow, kind: NSEventType, point: NSPoint) -> Option<Retained<NSEvent>> {
     NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
         kind,
-        window.mouseLocationOutsideOfEventStream(),
+        point,
         NSEventModifierFlags::empty(),
         0.0,
         window.windowNumber(),
@@ -94,14 +99,31 @@ fn create_event(window: &NSWindow, kind: NSEventType) -> Option<Retained<NSEvent
     )
 }
 
+/// Tells whether the user has released the button at a point of the screen where a window is on top.
+///
+/// The button is still pressed if the user has cancelled the drag with the keyboard.
+fn is_released_over(window: &NSWindow, point: NSPoint) -> bool {
+    NSEvent::pressedMouseButtons() & LEFT_BUTTON == 0
+        && NSWindow::windowNumberAtPoint_belowWindowWithWindowNumber(point, 0, window.mtm())
+            == window.windowNumber()
+}
+
 /// Tells a view that the left mouse button is released.
 ///
 /// The system sends the real release to the drag and not to the view.
-fn release_button(view: &NSView) {
-    let release = view
-        .window()
-        .and_then(|window| create_event(&window, NSEventType::LeftMouseUp));
-    if let Some(release) = release {
+///
+/// - no app has accepted the file and the button is released over the window — uses that point of the screen
+/// - otherwise — uses a point outside the window
+fn release_button(view: &NSView, point: NSPoint, is_accepted: bool) {
+    let Some(window) = view.window() else {
+        return;
+    };
+    let position = if !is_accepted && is_released_over(&window, point) {
+        window.convertPointFromScreen(point)
+    } else {
+        OUTSIDE
+    };
+    if let Some(release) = create_event(&window, NSEventType::LeftMouseUp, position) {
         view.mouseUp(&release);
     }
 }
@@ -130,7 +152,11 @@ pub fn start(view: &NSView, file: &Path, begin: fn(), end: impl FnOnce(bool) + '
     };
     let path = NSString::from_str(&file.to_string_lossy());
     let (Some(press), Some(image)) = (
-        create_event(&window, NSEventType::LeftMouseDragged),
+        create_event(
+            &window,
+            NSEventType::LeftMouseDragged,
+            window.mouseLocationOutsideOfEventStream(),
+        ),
         NSImage::initWithContentsOfFile(NSImage::alloc(), &path),
     ) else {
         return false;
