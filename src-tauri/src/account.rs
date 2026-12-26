@@ -25,7 +25,7 @@ use crate::{LANGUAGE, files::write_file, focus_main_window};
 /// Address of the auth API.
 const AUTH_URL: &str = match option_env!("SONTSA_AUTH_URL") {
     Some(url) => url,
-    None => "https://auth.plotno.by/api/auth",
+    None => "https://account.plotno.by/api/auth",
 };
 
 /// Name of the file with the profile of the user.

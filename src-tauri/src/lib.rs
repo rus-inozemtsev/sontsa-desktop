@@ -28,6 +28,8 @@ mod help;
 mod native_host;
 #[cfg(target_os = "macos")]
 mod opened;
+#[cfg(target_os = "macos")]
+mod picture_drag;
 mod scheme;
 #[cfg(target_os = "macos")]
 mod screen_access;
@@ -245,6 +247,8 @@ pub fn run() {
             mark_restart,
             #[cfg(target_os = "macos")]
             opened::take_opened_pictures,
+            #[cfg(target_os = "macos")]
+            picture_drag::drag_picture,
             scheme::is_scheme_supported,
             scheme::open_app,
             #[cfg(desktop)]
