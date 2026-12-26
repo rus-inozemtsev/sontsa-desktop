@@ -19,6 +19,9 @@ const MAX_AREA: usize = 1 << 27;
 /// Time without a new picture after which the window counts as not moving.
 const PAUSE: Duration = Duration::from_millis(150);
 
+/// Smallest height of a window in pixels.
+pub const MIN_HEIGHT: usize = MARK * 8;
+
 /// Number of the marks of a strip after which its statistics are used.
 const MIN_MARKS: usize = 60;
 
@@ -82,9 +85,9 @@ fn extend((first, last): &mut (Placed, Placed), placed: &Placed) {
 }
 
 impl Stitcher {
-    /// Starts with the first picture of the window, or returns nothing if the window is too low.
+    /// Starts with the first picture of the window, or returns nothing if it is lower than [`MIN_HEIGHT`].
     pub fn new(picture: Picture, time: Duration) -> Option<Self> {
-        if picture.height < MARK * 8 {
+        if picture.height < MIN_HEIGHT {
             return None;
         }
         let levels = Levels::new(&picture);
@@ -231,8 +234,7 @@ impl Stitcher {
             Kind::Near
         };
         match find_shift(&self.last.frame, &frame, &strips, &bands, kind) {
-            Shift::Same => self.progress = Progress::Following,
-            Shift::Changed => {}
+            Shift::Same | Shift::Changed => self.progress = Progress::Following,
             Shift::Moved(shift) => {
                 self.count_motion(&frame, shift);
                 self.place(frame, self.last.position + shift);
@@ -297,10 +299,15 @@ impl Stitcher {
                 .unwrap_or(end)
                 .clone()
         };
-        (
+        let selected = (
             select(first, settled_first, true),
             select(last, settled_last, false),
-        )
+        );
+        if selected.0.position <= selected.1.position {
+            selected
+        } else {
+            self.ends.clone()
+        }
     }
 
     /// Finishes the long picture.
@@ -507,6 +514,25 @@ mod tests {
         let (progress, picture) = scroll([0, 60, 120, 180, 1500, 200, 260, 320], false);
         assert_eq!(progress, Progress::Following);
         assert_rows(&picture, 0, 320);
+    }
+
+    #[test]
+    fn continues_after_the_return_to_the_last_place_with_a_small_change() {
+        let mut changed = draw(120, 0);
+        for y in 200..212 {
+            let start = (y * WIDTH + SIDEBAR + 40) * PIXEL;
+            changed.pixels[start..start + 3 * PIXEL].fill(0);
+        }
+        let mut stitcher = Stitcher::new(draw(0, 0), Duration::ZERO).unwrap();
+        let pictures = [draw(60, 0), draw(120, 0), draw(1500, 0), changed];
+        let states: Vec<Progress> = pictures
+            .into_iter()
+            .enumerate()
+            .map(|(index, picture)| {
+                stitcher.push(picture, Duration::from_millis(index as u64 * 30 + 30))
+            })
+            .collect();
+        assert_eq!(states[2..], [Progress::Lost, Progress::Following]);
     }
 
     #[test]

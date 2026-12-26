@@ -102,7 +102,7 @@ fn find_edge(
 ///
 /// - selects the strips whose marks have moved together with the contents
 /// - extends them to the borders of this part of the window
-/// - returns all columns if no strip has moved
+/// - returns all columns if no strip has moved or its edges are not found
 pub fn find_columns(first: &Picture, last: &Picture, motions: &[Motion]) -> Range<usize> {
     let is_scrolled = |strip: usize| {
         let Motion {
@@ -130,7 +130,12 @@ pub fn find_columns(first: &Picture, last: &Picture, motions: &[Motion]) -> Rang
         is_scrolled,
         first.columns(right).start..first.width,
     );
-    start.unwrap_or(0)..end.map_or(first.width, |end| end + 1)
+    let columns = start.unwrap_or(0)..end.map_or(first.width, |end| end + 1);
+    if columns.is_empty() {
+        0..first.width
+    } else {
+        columns
+    }
 }
 
 /// Tells whether a picture shows an empty place behind the end of the contents.
@@ -162,4 +167,26 @@ pub fn is_behind_end(
         row.chunks_exact(PIXEL)
             .all(|pixel| is_near(pixel, &row[..PIXEL]))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn returns_all_columns_without_edges() {
+        let picture = Picture {
+            width: STRIP * 4,
+            height: 100,
+            pixels: vec![255; STRIP * 4 * 100 * PIXEL],
+        };
+        let mut motions = vec![Motion::default(); 4];
+        motions[1] = Motion {
+            moved: MIN_MOVED * 2,
+            still: 0,
+            other: MIN_MOVED * 3,
+        };
+        let columns = find_columns(&picture, &picture, &motions);
+        assert_eq!(columns, 0..picture.width);
+    }
 }

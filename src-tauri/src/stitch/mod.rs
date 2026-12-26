@@ -4,12 +4,8 @@
 
 mod canvas;
 mod crop;
-mod frame;
+pub mod frame;
 mod patch;
-mod png;
+pub mod png;
 mod shift;
-mod stitcher;
-
-pub use frame::Picture;
-pub use png::encode;
-pub use stitcher::{Progress, Stitcher};
+pub mod stitcher;

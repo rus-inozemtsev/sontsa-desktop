@@ -18,8 +18,10 @@ use core_graphics::{
     },
 };
 
+use crate::stitch::stitcher::MIN_HEIGHT;
+
 /// Smallest side of a window that can be selected, in points.
-const MIN_SIDE: f64 = 64.0;
+const MIN_SIDE: f64 = MIN_HEIGHT as f64;
 
 /// Window of an app.
 #[derive(Clone, Debug)]

@@ -31,9 +31,10 @@ use tauri::{AppHandle, Emitter, Manager, ipc::Response};
 use crate::{
     CAPTURE_WINDOW, drag_out, dragged_files, export, opened, screen_access,
     screenshot::{Capture, Screenshot, ScrollEnd, to_data_url},
+    scroll_strip,
 };
 
-/// Event that tells the dialog that there is a new screenshot.
+/// Event that tells the page to read the screenshot.
 const TAKEN_EVENT: &str = "capture-taken";
 
 /// Lock that lets only one screenshot be taken or dragged at a time.
@@ -304,8 +305,8 @@ pub fn hide(app: &AppHandle) -> Result<(), Box<dyn Error>> {
 /// - deletes the old files of dragged pictures
 /// - checks the screen recording permission
 /// - hides the previous dialog
-/// - keeps the picture and tells the dialog about it
-/// - without a picture — shows the previous dialog again
+/// - keeps the picture, or the previous one if there is no new picture
+/// - tells the page to show the dialog with this picture
 /// - logs an error if a step fails
 pub fn take(app: &AppHandle, capture: Capture) {
     let app = app.clone();
@@ -319,14 +320,13 @@ pub fn take(app: &AppHandle, capture: Capture) {
                 return Ok(());
             }
             hide(&app)?;
-            let result = capture(&app);
-            if let Ok(Some(screenshot)) = result {
-                *pending() = Some(screenshot);
-                app.emit_to(CAPTURE_WINDOW, TAKEN_EVENT, ())?;
-                return Ok(());
-            }
-            app.run_on_main_thread(show)?;
-            result.map(|_| ())
+            let result = capture(&app).map(|screenshot| {
+                if screenshot.is_some() {
+                    *pending() = screenshot;
+                }
+            });
+            app.emit_to(CAPTURE_WINDOW, TAKEN_EVENT, ())?;
+            result
         };
         if let Err(error) = run() {
             eprintln!("Failed to take a screenshot: {error}");
@@ -374,14 +374,14 @@ fn find_screen(mtm: MainThreadMarker) -> Option<Retained<NSScreen>> {
 
 /// Shows the dialog in the center of the screen with the mouse pointer. Call it on the main thread.
 ///
-/// - does nothing if no picture waits for the decision
+/// - does nothing if no picture waits for the decision or a window is captured with scrolling
 /// - remembers the active app
 /// - gives the dialog the keyboard
 fn show() {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
-    if pending().is_none() {
+    if pending().is_none() || scroll_strip::is_open() {
         return;
     }
     PANEL.with(|cell| {

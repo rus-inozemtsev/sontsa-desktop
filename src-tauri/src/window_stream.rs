@@ -35,7 +35,7 @@ use objc2_screen_capture_kit::{
     SCStreamDelegate, SCStreamOutput, SCStreamOutputType,
 };
 
-use crate::stitch::Picture;
+use crate::stitch::frame::Picture;
 
 /// Largest number of pictures per second.
 const RATE: i32 = 30;
@@ -49,9 +49,9 @@ const PIXEL: usize = 4;
 /// Longest time to wait for an answer of the system.
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Tells whether the system can capture a window continuously.
+/// Tells whether the system can capture a window continuously and without its shadow.
 pub fn is_supported() -> bool {
-    available!(macos = 12.3)
+    available!(macos = 14.0)
 }
 
 /// Pictures that wait for the reader, with the time since the start.
@@ -168,24 +168,28 @@ define_class!(
     }
 );
 
-/// Object of the system that can be passed to another thread.
-struct Shared<T>(T);
+/// Filter that is passed from the handler of the system to the thread that waits for it.
+struct SharedFilter(Retained<SCContentFilter>);
 
-// SAFETY: the objects of ScreenCaptureKit call their handlers on background threads and are only
-// passed from the handler to the thread that waits for it.
-unsafe impl<T> Send for Shared<T> {}
+// SAFETY: the handler gives up the filter, so only one thread uses it at a time.
+unsafe impl Send for SharedFilter {}
 
 /// Running stream of a window. It stops when it is dropped.
 pub struct WindowStream {
     stream: Retained<SCStream>,
-    _output: Retained<StreamOutput>,
+    output: Retained<StreamOutput>,
     _queue: DispatchRetained<DispatchQueue>,
 }
 
 impl Drop for WindowStream {
+    /// Asks the system to stop the stream and keeps its objects until the end of this step.
     fn drop(&mut self) {
+        let objects = (self.stream.clone(), self.output.clone());
+        let handler = RcBlock::new(move |_error: *mut NSError| {
+            let _ = &objects;
+        });
         // SAFETY: the stream is running or is already stopped, and both are allowed.
-        unsafe { self.stream.stopCaptureWithCompletionHandler(None) };
+        unsafe { self.stream.stopCaptureWithCompletionHandler(Some(&handler)) };
     }
 }
 
@@ -212,13 +216,15 @@ fn find_filter(id: u32) -> Result<Retained<SCContentFilter>, Box<dyn Error>> {
                         let windows = content.windows();
                         let window = windows.iter().find(|window| window.windowID() == id);
                         let window = window.ok_or("the window cannot be captured")?;
-                        Ok(SCContentFilter::initWithDesktopIndependentWindow(
-                            SCContentFilter::alloc(),
-                            &window,
+                        Ok(SharedFilter(
+                            SCContentFilter::initWithDesktopIndependentWindow(
+                                SCContentFilter::alloc(),
+                                &window,
+                            ),
                         ))
                     }
                 });
-            let _ = sender.send(Shared(filter));
+            let _ = sender.send(filter);
         },
     );
     // SAFETY: the handler has the signature that the method expects.
@@ -227,7 +233,7 @@ fn find_filter(id: u32) -> Result<Retained<SCContentFilter>, Box<dyn Error>> {
             true, false, &handler,
         );
     }
-    Ok(receiver.recv_timeout(TIMEOUT)?.0?)
+    Ok(receiver.recv_timeout(TIMEOUT)??.0)
 }
 
 /// Creates the settings of a stream with the given size of the pictures.
@@ -241,9 +247,7 @@ fn create_configuration((width, height): (usize, usize)) -> Retained<SCStreamCon
         configuration.setPixelFormat(kCVPixelFormatType_32BGRA);
         configuration.setColorSpaceName(kCGColorSpaceSRGB);
         configuration.setShowsCursor(false);
-        if available!(macos = 14.0) {
-            configuration.setIgnoreShadowsSingleWindow(true);
-        }
+        configuration.setIgnoreShadowsSingleWindow(true);
         configuration
     }
 }
@@ -253,9 +257,6 @@ fn take_picture(
     filter: &SCContentFilter,
     configuration: &SCStreamConfiguration,
 ) -> Option<Picture> {
-    if !available!(macos = 14.0) {
-        return None;
-    }
     let (sender, receiver) = mpsc::channel();
     let handler = RcBlock::new(move |sample: *mut CMSampleBuffer, _error: *mut NSError| {
         // SAFETY: the system passes a valid buffer or null.
@@ -321,7 +322,7 @@ impl WindowStream {
         };
         let stream = Self {
             stream,
-            _output: output,
+            output,
             _queue: dispatch_queue,
         };
         match receiver.recv_timeout(TIMEOUT)? {

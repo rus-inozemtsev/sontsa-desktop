@@ -245,7 +245,7 @@ Global shortcuts work in any app and can be changed in the settings.
 | ----------------------- | -------------------------------------------------------------------------------------------------- |
 | `Shift+Cmd+8`           | Takes a screenshot of the screen with the mouse pointer (macOS only)                               |
 | `Shift+Cmd+9`           | Lets you select an area; `Space` switches between an area and a window, `Esc` cancels (macOS only) |
-| `Shift+Cmd+0`           | Lets you select a window and scroll it, and joins it into one long picture (macOS 12.3 or newer)   |
+| `Shift+Cmd+0`           | Lets you select a window and scroll it, and joins it into one long picture (macOS 14 or newer)     |
 | `Ctrl+Option+Cmd+Space` | Brings the app window to the front                                                                 |
 
 A capture with scrolling works in these steps:

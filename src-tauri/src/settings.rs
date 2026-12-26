@@ -55,6 +55,8 @@ pub static SHORTCUTS: LazyLock<Options> = LazyLock::new(|| Options {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
+    /// Ids of the actions that the system supports.
+    actions: Vec<&'static str>,
     shortcuts: Texts,
     is_launched_at_login: bool,
     version: String,
@@ -105,6 +107,7 @@ pub fn open(app: &AppHandle) {
 #[tauri::command]
 pub fn get_settings(app: AppHandle) -> Settings {
     Settings {
+        actions: ACTIONS.iter().map(|action| action.id).collect(),
         shortcuts: shortcuts::texts(&app),
         is_launched_at_login: app.autolaunch().is_enabled().unwrap_or(false),
         version: app.package_info().version.to_string(),

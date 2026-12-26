@@ -2,8 +2,15 @@
 //!
 //! @see https://developer.apple.com/documentation/appkit/nswindow/orderfront(_:)
 //! @see https://developer.apple.com/documentation/appkit/nsscreen/visibleframe
+//! @see https://v2.tauri.app/develop/calling-frontend/#event-system
 
-use std::{error::Error, sync::Mutex};
+use std::{
+    error::Error,
+    sync::{
+        Mutex,
+        atomic::{AtomicU32, Ordering},
+    },
+};
 
 use objc2::MainThreadMarker;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
@@ -14,11 +21,11 @@ use tauri::{AppHandle, Emitter};
 use crate::{
     CAPTURE_WINDOW,
     capture_dialog::{self, set_dark, with_panel},
-    window_picker::{find_screen, to_screen_rect},
+    window_picker::{find_screen_of, to_screen_rect},
     windows::Window,
 };
 
-/// Event with the state of the strip, or with nothing when the strip is removed.
+/// Event with the state of the strip.
 const STRIP_EVENT: &str = "scroll-strip";
 
 /// Size of the strip in points.
@@ -30,10 +37,15 @@ const GAP: f64 = 16.0;
 /// Window that is captured. The strip is placed next to it.
 static WINDOW: Mutex<Option<Window>> = Mutex::new(None);
 
+/// Number of the last capture.
+static CAPTURE: AtomicU32 = AtomicU32::new(0);
+
 /// State of the strip for its page.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Strip {
+    /// Number of the capture.
+    capture: u32,
     is_too_fast: bool,
     /// Global shortcut that ends the capture.
     shortcut: Option<String>,
@@ -59,6 +71,7 @@ fn get_frame(window: NSRect, screen: NSRect) -> NSRect {
 /// Asks the page to draw the strip for a window. The page shows the strip when it is ready.
 pub fn open(app: &AppHandle, window: &Window) -> Result<(), Box<dyn Error>> {
     *WINDOW.lock()? = Some(window.clone());
+    CAPTURE.fetch_add(1, Ordering::Relaxed);
     update(app, false)
 }
 
@@ -66,6 +79,7 @@ pub fn open(app: &AppHandle, window: &Window) -> Result<(), Box<dyn Error>> {
 pub fn update(app: &AppHandle, is_too_fast: bool) -> Result<(), Box<dyn Error>> {
     let shortcut = shortcuts::texts(app).remove(crate::screenshot::SCROLL_ACTION);
     let strip = Strip {
+        capture: CAPTURE.load(Ordering::Relaxed),
         is_too_fast,
         shortcut,
     };
@@ -73,16 +87,15 @@ pub fn update(app: &AppHandle, is_too_fast: bool) -> Result<(), Box<dyn Error>> 
     Ok(())
 }
 
+/// Tells whether the strip controls a capture.
+pub fn is_open() -> bool {
+    WINDOW.lock().is_ok_and(|window| window.is_some())
+}
+
 /// Hides the strip.
 pub fn close(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     WINDOW.lock()?.take();
     capture_dialog::hide(app)
-}
-
-/// Tells the page to draw the dialog in place of the strip.
-pub fn remove(app: &AppHandle) -> Result<(), Box<dyn Error>> {
-    app.emit_to(CAPTURE_WINDOW, STRIP_EVENT, None::<Strip>)?;
-    Ok(())
 }
 
 /// Shows the strip next to the captured window without giving it the keyboard.
@@ -93,7 +106,7 @@ pub fn show_scroll_strip(is_dark: bool) {
         return;
     };
     let area = to_screen_rect(&window, mtm);
-    let Some(screen) = find_screen(area, mtm) else {
+    let Some(screen) = find_screen_of(area, mtm) else {
         return;
     };
     set_dark(is_dark);

@@ -158,7 +158,7 @@ pub fn to_screen_rect(window: &Window, mtm: MainThreadMarker) -> NSRect {
 }
 
 /// Returns the screen with the largest part of a rectangle.
-pub fn find_screen(area: NSRect, mtm: MainThreadMarker) -> Option<Retained<NSScreen>> {
+pub fn find_screen_of(area: NSRect, mtm: MainThreadMarker) -> Option<Retained<NSScreen>> {
     let get_length = |start: f64, size: f64, other_start: f64, other_size: f64| {
         ((start + size).min(other_start + other_size) - start.max(other_start)).max(0.0)
     };
@@ -211,17 +211,18 @@ fn update(mtm: MainThreadMarker) {
     });
 }
 
-/// Removes the panels and passes the selected window to the thread that waits for it.
+/// Hides the panels, which live until the end of the current event, and passes the selected window to the thread that waits for it.
 fn finish(mtm: MainThreadMarker) {
     let Some(picker) = PICKER.take() else {
         return;
     };
-    for cover in &picker.covers {
+    for cover in picker.covers {
         cover.panel.orderOut(None);
+        let _ = Retained::autorelease_ptr(cover.panel);
     }
     NSCursor::arrowCursor().set();
     let selection = picker.selected.map(|window| Selection {
-        scale: find_screen(to_screen_rect(&window, mtm), mtm)
+        scale: find_screen_of(to_screen_rect(&window, mtm), mtm)
             .map_or(1.0, |screen| screen.backingScaleFactor()),
         window,
     });
@@ -306,6 +307,8 @@ fn create_cover(screen: &NSScreen, mtm: MainThreadMarker) -> Cover {
 }
 
 /// Starts the selection on all screens and gives the keyboard to the screen with the pointer.
+///
+/// - without screens — selects nothing
 fn start(sender: mpsc::Sender<Option<Selection>>) {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
@@ -314,6 +317,10 @@ fn start(sender: mpsc::Sender<Option<Selection>>) {
         .iter()
         .map(|screen| create_cover(&screen, mtm))
         .collect();
+    if covers.is_empty() {
+        let _ = sender.send(None);
+        return;
+    }
     let pointer = NSEvent::mouseLocation();
     let active = covers
         .iter()

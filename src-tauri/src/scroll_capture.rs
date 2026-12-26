@@ -1,6 +1,7 @@
 //! Capture of a window that the user scrolls.
 //!
 //! @see https://developer.apple.com/documentation/screencapturekit
+//! @see https://v2.tauri.app/develop/calling-rust/
 
 use std::{
     error::Error,
@@ -14,7 +15,11 @@ use crate::{
     capture_dialog,
     screenshot::{Screenshot, ScrollEnd},
     scroll_strip,
-    stitch::{self, Picture, Progress, Stitcher},
+    stitch::{
+        frame::Picture,
+        png,
+        stitcher::{Progress, Stitcher},
+    },
     window_picker::{self, Selection},
     window_stream::{Queue, StreamEvent, WindowStream},
     windows,
@@ -110,13 +115,17 @@ impl Recording<'_> {
 
     /// Creates the screenshot from the pictures.
     ///
-    /// - returns an error if the window gave no pictures
+    /// - without pictures of the stream — uses the picture that was taken before it
+    /// - returns an error if there are no pictures
     fn finish(self, end: Option<ScrollEnd>) -> Result<Screenshot, Box<dyn Error>> {
-        let stitcher = self.stitcher.ok_or("the window gave no pictures")?;
+        let stitcher = self
+            .stitcher
+            .or_else(|| Stitcher::new(self.original?, Duration::ZERO))
+            .ok_or("the window gave no pictures")?;
         let picture = stitcher.finish();
         let is_lost = self.progress == Progress::Lost;
         Ok(Screenshot {
-            picture: stitch::encode(&picture, self.selection.scale)?,
+            picture: png::encode(&picture, self.selection.scale)?,
             is_scrolled: picture.is_scrolled,
             end: end.or(is_lost.then_some(ScrollEnd::Lost)),
         })
@@ -125,6 +134,7 @@ impl Recording<'_> {
 
 /// Records the window until the end of the capture.
 ///
+/// - shows the strip with the buttons after the start of the stream
 /// - joins the pictures of the window while they arrive
 /// - returns nothing if the user cancels the capture
 /// - finishes when the user asks for it, when the size limit is reached and when the window is
@@ -145,6 +155,7 @@ fn record(
     let (stream, original) = WindowStream::start(window.id, size, queue.clone(), move |event| {
         let _ = sender.send(Event::Stream(event));
     })?;
+    scroll_strip::open(app, window)?;
     let mut recording = Recording {
         app,
         selection,
@@ -154,6 +165,9 @@ fn record(
     };
     let end = loop {
         let event = receiver.recv_timeout(CHECK_INTERVAL);
+        if matches!(event, Ok(Event::Cancel)) {
+            return Ok(None);
+        }
         if !recording.is_window_same() {
             break Some(ScrollEnd::Window);
         }
@@ -166,9 +180,8 @@ fn record(
                     break Some(ScrollEnd::Limit);
                 }
             }
-            Ok(Event::Cancel) => return Ok(None),
             Ok(Event::Finish | Event::Stream(StreamEvent::Stopped)) => break None,
-            Err(_) => {}
+            Ok(Event::Cancel) | Err(_) => {}
         }
     };
     drop(stream);
@@ -178,7 +191,6 @@ fn record(
 
 /// Lets the user select a window and scroll it, and returns the long picture.
 ///
-/// - shows the strip with the buttons while the window is recorded
 /// - returns nothing if the user cancels the selection or the capture
 fn capture(app: &AppHandle) -> Result<Option<Screenshot>, Box<dyn Error>> {
     let Some(selection) = window_picker::pick(app)? else {
@@ -186,12 +198,10 @@ fn capture(app: &AppHandle) -> Result<Option<Screenshot>, Box<dyn Error>> {
     };
     let (sender, receiver) = mpsc::channel();
     *session() = Some(sender.clone());
-    let result = scroll_strip::open(app, &selection.window)
-        .and_then(|_| record(app, &selection, &sender, &receiver));
+    let result = record(app, &selection, &sender, &receiver);
     session().take();
     if !matches!(result, Ok(Some(_))) {
         scroll_strip::close(app)?;
-        scroll_strip::remove(app)?;
     }
     result
 }
