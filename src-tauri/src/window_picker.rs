@@ -95,6 +95,12 @@ define_class!(
             true
         }
 
+        /// Receives the mouse in place of the highlight.
+        #[unsafe(method(hitTest:))]
+        fn hit_test(&self, _point: NSPoint) -> *mut NSView {
+            std::ptr::from_ref(self).cast_mut().cast()
+        }
+
         /// Accepts the click that activates the panel.
         #[unsafe(method(acceptsFirstMouse:))]
         fn accepts_first_mouse(&self, _event: Option<&NSEvent>) -> bool {
