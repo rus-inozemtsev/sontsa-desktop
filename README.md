@@ -124,11 +124,11 @@ The changed shortcuts are kept in `shortcuts.json` in the configuration folder o
 
 ## Account
 
-**Sign in** in the menu of the profile opens the sign-in page of `auth.plotno.by` in the browser. The account is optional: the avatar stays empty without it, and all functions work.
+**Sign in** in the menu of the profile opens the sign-in page of `account.plotno.by` in the browser. The account is optional: the avatar stays empty without it, and all functions work.
 
 - The app keeps the name, the email and the avatar in `account.json` in its configuration folder, and the refresh token in the macOS keychain or in the Windows Credential Manager
 - **Sign out** deletes both and revokes the token
-- **Account** opens the page `auth.plotno.by`, where the user changes the profile. The app itself does not change it
+- **Account** opens the page `account.plotno.by`, where the user changes the profile. The app itself does not change it
 - The app requests the profile again at the start and when its window gets the focus, with a pause between the requests. After **Account** it does so without the pause
 - The app is the client `sontsa-desktop` of the auth service. To use another service, set `SONTSA_AUTH_URL` during the build
 
