@@ -148,6 +148,7 @@ The release takes the extension for Safari from the folder `sontsa-extension` ne
 The panel to the left of the canvas lists the saved pictures by day, from the newest to the oldest. Choose one to go on with its marks: they stay separate objects.
 
 - A new capture opens as a new picture. A pasted or dropped image becomes a new layer of the open picture, or a new picture if the canvas is empty. To join two captures, drag one from the panel to the canvas, or press `A` in the list: it becomes a new layer with its marks, and the saved picture does not change. Undo removes the layer
+- On macOS a picture can be dragged from the panel to another app, for example to a chat, a folder or a web page. The other app receives the file `sontsa-screenshot-<date>-<time>.png` with the marks, and the picture stays in the list. A drop outside the canvas or `Esc` cancels the drag
 - The app saves each change by itself and shows the same picture after a restart or an update. An empty canvas is not saved, so the picture keeps its last state
 - Pictures stay on this computer until you press **Share**. A shared picture has a link button that copies the address again
 - Pictures are erased 30 days after the last change. The settings change this period. Pinned pictures and the open one are kept
@@ -255,7 +256,7 @@ After a screenshot a small window asks what to do with it. The app that you work
 | `Cmd+C`  | Copies the screenshot to the clipboard and does not keep it |
 | `Esc`    | Discards the screenshot                                     |
 
-The screenshot can also be dragged out of this window with the mouse, for example to a chat, a folder or a web page. The other app receives the file `sontsa-screenshot-<date>-<time>.png`, the window closes and the screenshot is not kept. If no app accepts the file, the window returns with the screenshot. The accepted file stays in the temporary folder of the user and is deleted at a later start of the app or a later screenshot, after 24 hours have passed.
+The screenshot can also be dragged out of this window with the mouse, for example to a chat, a folder or a web page. The other app receives the file `sontsa-screenshot-<date>-<time>.png`, the window closes and the screenshot is not kept. If no app accepts the file, the window returns with the screenshot. The accepted file stays in the temporary folder of the user and is deleted at a later start of the app, a later screenshot or a later drag from the panel, after 24 hours have passed.
 
 Press `?` or the keyboard button at the bottom of the canvas to see the list of shortcuts in the app.
 
