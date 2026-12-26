@@ -33,7 +33,7 @@ static ACTIONS: LazyLock<Vec<Action>> = LazyLock::new(|| {
         run: focus_main_window,
     };
     #[cfg(target_os = "macos")]
-    let modes = screenshot::MODES.iter().map(|mode| Action {
+    let modes = screenshot::modes().map(|mode| Action {
         id: mode.id,
         key: mode.key,
         run: mode.run,

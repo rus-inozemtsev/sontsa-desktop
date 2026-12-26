@@ -235,7 +235,7 @@ The save button suggests a file name with the local date and time: `sontsa-scree
 
 ## Menu Bar
 
-The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of the screen, or of an area or a window, and shows the shortcut of each action. The same menu shows the window, checks for updates and quits the app (macOS only).
+The Sontsa icon in the macOS menu bar opens a menu that takes a screenshot of the screen, of an area or a window, or of a window that you scroll, and shows the shortcut of each action. The same menu shows the window, checks for updates and quits the app (macOS only).
 
 ## Keyboard Shortcuts
 
@@ -245,7 +245,18 @@ Global shortcuts work in any app and can be changed in the settings.
 | ----------------------- | -------------------------------------------------------------------------------------------------- |
 | `Shift+Cmd+8`           | Takes a screenshot of the screen with the mouse pointer (macOS only)                               |
 | `Shift+Cmd+9`           | Lets you select an area; `Space` switches between an area and a window, `Esc` cancels (macOS only) |
+| `Shift+Cmd+0`           | Lets you select a window and scroll it, and joins it into one long picture (macOS 12.3 or newer)   |
 | `Ctrl+Option+Cmd+Space` | Brings the app window to the front                                                                 |
+
+A capture with scrolling works in these steps:
+
+1. Press `Shift+Cmd+0` and click a window. `Esc` cancels the selection
+2. Scroll the window with the mouse or the trackpad. A strip near the window shows the buttons **Cancel** and **Done**
+3. Press **Done** or the same shortcut again
+
+Only the part that was scrolled gets into the picture, without the panels on its sides. If the window was not scrolled, the picture shows the whole window. If you scroll too fast, the strip asks you to scroll back: the app needs a common part of two pictures to join them. The capture ends by itself when the window is closed or resized, or when the picture reaches the largest size that the editor can export; the captured part is kept.
+
+The pictures come from ScreenCaptureKit, and the module `src-tauri/src/stitch` joins them on this computer.
 
 After a screenshot a small window asks what to do with it. The app that you work in stays active:
 
