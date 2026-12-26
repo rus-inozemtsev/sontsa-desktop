@@ -4,12 +4,14 @@
 //! @see https://developer.apple.com/documentation/appkit/nswindow/collectionbehavior-swift.struct
 //! @see https://developer.apple.com/documentation/appkit/nsrunningapplication/activate(options:)
 //! @see https://developer.apple.com/documentation/appkit/nspasteboard/setdata(_:fortype:)
+//! @see https://developer.apple.com/documentation/appkit/nswindow/ignoresmouseevents
 //! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindow.html#method.with_webview
 //! @see https://docs.rs/tauri/latest/tauri/ipc/struct.Response.html
 
 use std::{
     cell::{OnceCell, RefCell},
     error::Error,
+    path::Path,
     sync::{Mutex, MutexGuard, PoisonError, mpsc},
     thread,
 };
@@ -26,14 +28,14 @@ use objc2_foundation::{NSData, NSPoint, NSPointInRect, NSRect, NSSize};
 use tauri::{AppHandle, Emitter, Manager, ipc::Response};
 
 use crate::{
-    CAPTURE_WINDOW, opened, screen_access,
+    CAPTURE_WINDOW, drag_out, dragged_files, export, opened, screen_access,
     screenshot::{Capture, to_data_url},
 };
 
 /// Event that tells the dialog that there is a new screenshot.
 const TAKEN_EVENT: &str = "capture-taken";
 
-/// Lock that lets only one screenshot be taken at a time.
+/// Lock that lets only one screenshot be taken or dragged at a time.
 static CAPTURING: Mutex<()> = Mutex::new(());
 
 /// PNG picture that waits for the decision of the user.
@@ -141,9 +143,11 @@ fn place_buttons(panel: &NSWindow) {
 ///
 /// - creates a panel that receives the keyboard without activating the app
 /// - places it above the other windows, on all desktops and next to full-screen apps
-/// - moves the page from its window to the panel
+/// - moves the page from its window to the panel and stops it from receiving dragged files
 /// - covers the header of the page with a view that moves the panel
+/// - deletes the old files of dragged pictures
 pub fn create(app: &AppHandle) -> Result<(), Box<dyn Error>> {
+    dragged_files::clean();
     let window = app
         .get_webview_window(CAPTURE_WINDOW)
         .ok_or("there is no window for the dialog")?;
@@ -186,6 +190,7 @@ pub fn create(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         );
         if let Some(content) = panel.contentView() {
             page.setFrame(content.bounds());
+            page.unregisterDraggedTypes();
             content.addSubview(&page);
             let handle = NSView::initWithFrame(
                 NSView::alloc(mtm),
@@ -237,7 +242,8 @@ fn hide(app: &AppHandle) -> Result<(), Box<dyn Error>> {
 /// Takes a screenshot and asks what to do with it.
 ///
 /// - runs on a background thread
-/// - does nothing while another screenshot is being taken
+/// - does nothing while another screenshot is being taken or dragged
+/// - deletes the old files of dragged pictures
 /// - checks the screen recording permission
 /// - hides the previous dialog
 /// - keeps the picture and tells the dialog about it
@@ -249,6 +255,7 @@ pub fn take(app: &AppHandle, capture: Capture) {
         let Ok(_guard) = CAPTURING.try_lock() else {
             return;
         };
+        dragged_files::clean();
         let run = || -> Result<(), Box<dyn Error>> {
             if !screen_access::ensure(&app)? {
                 return Ok(());
@@ -351,6 +358,92 @@ pub fn copy_capture() -> Result<(), String> {
     }
     close_capture();
     Ok(())
+}
+
+/// Hides or shows the contents of the panel and lets the pointer pass through it while it is hidden.
+fn set_transparent(panel: &NSPanel, is_transparent: bool) {
+    panel.setAlphaValue(if is_transparent { 0.0 } else { 1.0 });
+    panel.setIgnoresMouseEvents(is_transparent);
+}
+
+/// Decides what happens to the dialog and its picture after a drag.
+///
+/// - accepted picture — closes the dialog, forgets the picture and leaves the active app as it is
+/// - other result — shows the dialog in the same place and gives it the keyboard
+/// - keeps the dialog closed if the user has closed it during the drag
+fn finish_drag(is_accepted: bool) {
+    PANEL.with(|cell| {
+        let Some(panel) = cell.get() else {
+            return;
+        };
+        if is_accepted {
+            PREVIOUS_APP.take();
+            panel.close();
+        }
+        set_transparent(panel, false);
+        if !is_accepted && pending().is_some() {
+            panel.makeKeyAndOrderFront(None);
+        }
+    });
+}
+
+/// Starts a drag of a file from the dialog and returns whether it has started.
+///
+/// - makes the dialog transparent when the drag begins
+/// - sends whether another app has accepted the file when the drag ends
+fn start_drag(file: &Path, sender: mpsc::Sender<bool>) -> bool {
+    PANEL.with(|cell| {
+        let page = cell
+            .get()
+            .and_then(|panel| panel.firstResponder())
+            .and_then(|responder| responder.downcast::<NSView>().ok());
+        page.is_some_and(|page| {
+            let begin = || {
+                PANEL.with(|cell| {
+                    if let Some(panel) = cell.get() {
+                        set_transparent(panel, true);
+                    }
+                });
+            };
+            let end = move |is_accepted| {
+                finish_drag(is_accepted);
+                let _ = sender.send(is_accepted);
+            };
+            drag_out::start(&page, file, begin, end)
+        })
+    })
+}
+
+/// Lets the user drag the picture to another app and returns whether the app has accepted it.
+///
+/// - writes the picture to a temporary file and drags this file
+/// - waits for the end of the drag
+/// - keeps the file only if it was accepted
+/// - does nothing without a picture or while a screenshot is being taken
+fn drag(app: &AppHandle) -> Result<bool, Box<dyn Error>> {
+    let Ok(_guard) = CAPTURING.try_lock() else {
+        return Ok(false);
+    };
+    let Some(picture) = pending().clone() else {
+        return Ok(false);
+    };
+    let file = dragged_files::create(&export::get_file_name(), &picture)?;
+    let path = file.path().to_owned();
+    let (sender, receiver) = mpsc::channel();
+    app.run_on_main_thread(move || {
+        start_drag(&path, sender);
+    })?;
+    let is_accepted = receiver.recv().unwrap_or(false);
+    if is_accepted {
+        file.keep();
+    }
+    Ok(is_accepted)
+}
+
+/// Drags the picture to another app and returns a text of the error if it fails.
+#[tauri::command(async)]
+pub fn drag_capture(app: AppHandle) -> Result<bool, String> {
+    drag(&app).map_err(|error| error.to_string())
 }
 
 /// Opens the picture in the editor and closes the dialog.

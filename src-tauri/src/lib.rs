@@ -16,6 +16,10 @@ mod account;
 mod capture_dialog;
 mod chat;
 mod clipboard;
+#[cfg(target_os = "macos")]
+mod drag_out;
+#[cfg(target_os = "macos")]
+mod dragged_files;
 mod export;
 mod files;
 #[cfg(target_os = "macos")]
@@ -221,6 +225,8 @@ pub fn run() {
             capture_dialog::close_capture,
             #[cfg(target_os = "macos")]
             capture_dialog::copy_capture,
+            #[cfg(target_os = "macos")]
+            capture_dialog::drag_capture,
             #[cfg(target_os = "macos")]
             capture_dialog::open_capture,
             #[cfg(target_os = "macos")]

@@ -11,8 +11,13 @@ use tauri::{
 };
 use tauri_plugin_dialog::DialogExt;
 
-/// Format of the file name that the save dialog suggests.
+/// Format of the name of a file with a picture.
 const FILE_NAME_FORMAT: &str = "sontsa-screenshot-%Y-%m-%d-%H-%M-%S.png";
+
+/// Returns the name of a file for a picture that leaves the app now.
+pub fn get_file_name() -> String {
+    Local::now().format(FILE_NAME_FORMAT).to_string()
+}
 
 /// Writes a picture to the file that the user selects.
 ///
@@ -28,7 +33,7 @@ fn save(window: &WebviewWindow, body: &InvokeBody) -> Result<(), Box<dyn Error>>
         .file()
         .set_parent(window)
         .add_filter("PNG", &["png"])
-        .set_file_name(Local::now().format(FILE_NAME_FORMAT).to_string())
+        .set_file_name(get_file_name())
         .blocking_save_file();
     if let Some(file) = file {
         std::fs::write(file.into_path()?, picture)?;

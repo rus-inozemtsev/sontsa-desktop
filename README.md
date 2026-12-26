@@ -255,6 +255,8 @@ After a screenshot a small window asks what to do with it. The app that you work
 | `Cmd+C`  | Copies the screenshot to the clipboard and does not keep it |
 | `Esc`    | Discards the screenshot                                     |
 
+The screenshot can also be dragged out of this window with the mouse, for example to a chat, a folder or a web page. The other app receives the file `sontsa-screenshot-<date>-<time>.png`, the window closes and the screenshot is not kept. If no app accepts the file, the window returns with the screenshot. The accepted file stays in the temporary folder of the user and is deleted at a later start of the app or a later screenshot, after 24 hours have passed.
+
 Press `?` or the keyboard button at the bottom of the canvas to see the list of shortcuts in the app.
 
 Shortcuts inside the app window. Tools and colors are numbered from left to right in the toolbar.
