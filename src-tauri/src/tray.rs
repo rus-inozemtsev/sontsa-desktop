@@ -11,7 +11,8 @@ use tauri::{
 };
 
 use crate::{
-    focus_main_window, screenshot,
+    focus_main_window,
+    screenshot::MODES,
     settings::{self, SHOW_ACTION},
 };
 
@@ -42,7 +43,7 @@ fn build_item(
 /// - adds the items that open the window and the settings, check for updates and quit the app
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let mut menu = MenuBuilder::new(app);
-    for mode in screenshot::modes() {
+    for mode in &MODES {
         menu = menu.item(&build_item(app, mode.label, Some(mode.id), mode.run)?);
     }
     menu.separator()

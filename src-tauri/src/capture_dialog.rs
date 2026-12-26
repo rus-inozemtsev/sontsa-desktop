@@ -9,14 +9,14 @@
 //! @see https://docs.rs/tauri/latest/tauri/ipc/struct.Response.html
 
 use std::{
-    cell::{Cell, OnceCell, RefCell},
+    cell::{OnceCell, RefCell},
     error::Error,
     path::Path,
     sync::{Mutex, MutexGuard, PoisonError, mpsc},
     thread,
 };
 
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, rc::Retained};
+use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send, rc::Retained};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSApplicationActivationOptions, NSBackingStoreType, NSEvent, NSPanel,
@@ -25,23 +25,21 @@ use objc2_app_kit::{
     NSWindowStyleMask, NSWindowTitleVisibility, NSWorkspace,
 };
 use objc2_foundation::{NSData, NSPoint, NSPointInRect, NSRect, NSSize};
-use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, ipc::Response};
 
 use crate::{
     CAPTURE_WINDOW, drag_out, dragged_files, export, opened, screen_access,
-    screenshot::{Capture, Screenshot, ScrollEnd, to_data_url},
-    scroll_strip,
+    screenshot::{Capture, to_data_url},
 };
 
-/// Event that tells the page to read the screenshot.
+/// Event that tells the dialog that there is a new screenshot.
 const TAKEN_EVENT: &str = "capture-taken";
 
 /// Lock that lets only one screenshot be taken or dragged at a time.
 static CAPTURING: Mutex<()> = Mutex::new(());
 
-/// Screenshot that waits for the decision of the user.
-static PENDING: Mutex<Option<Screenshot>> = Mutex::new(None);
+/// PNG picture that waits for the decision of the user.
+static PENDING: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 
 /// Distance from the left and top edges of the panel to its buttons. Matches the main window.
 const BUTTONS_POSITION: NSPoint = NSPoint::new(16.0, 24.0);
@@ -49,34 +47,14 @@ const BUTTONS_POSITION: NSPoint = NSPoint::new(16.0, 24.0);
 /// Height of the header on the page. Matches `window-header` of the styles.
 const HEADER_HEIGHT: f64 = 44.0;
 
-/// Views and the state of the panel.
-#[derive(Default)]
-pub struct PanelState {
-    /// Size of the dialog.
-    size: Cell<NSSize>,
-    /// View with the page.
-    page: OnceCell<Retained<NSView>>,
-    /// View over the header of the page that moves the panel.
-    handle: OnceCell<Retained<NSView>>,
-    /// Whether the panel shows the strip of a capture with scrolling.
-    is_strip: Cell<bool>,
-}
-
 define_class!(
     /// Panel that forgets the picture when it is closed.
     #[unsafe(super(NSPanel))]
     #[thread_kind = MainThreadOnly]
     #[name = "SontsaCapturePanel"]
-    #[ivars = PanelState]
-    pub struct CapturePanel;
+    struct CapturePanel;
 
     impl CapturePanel {
-        /// Gives the keyboard only to the dialog.
-        #[unsafe(method(canBecomeKeyWindow))]
-        fn can_become_key(&self) -> bool {
-            !self.ivars().is_strip.get()
-        }
-
         /// Hides the panel, forgets the picture and returns to the previous app.
         #[unsafe(method(close))]
         fn close_panel(&self) {
@@ -90,34 +68,6 @@ define_class!(
     }
 );
 
-impl CapturePanel {
-    /// Changes the panel to the strip or to the dialog.
-    ///
-    /// - resizes the panel and its page
-    /// - shows the title bar with the buttons and the view that moves the panel only for the dialog
-    fn set_layout(&self, frame: NSRect, is_strip: bool) {
-        let state = self.ivars();
-        state.is_strip.set(is_strip);
-        self.setMovable(!is_strip);
-        if let Some(bar) = get_title_bar(self) {
-            bar.setHidden(is_strip);
-        }
-        self.setFrame_display(frame, true);
-        if let Some(page) = state.page.get() {
-            page.setFrame(NSRect::new(NSPoint::ZERO, frame.size));
-        }
-        if let Some(handle) = state.handle.get() {
-            handle.setHidden(is_strip);
-        }
-    }
-
-    /// Shows the strip without giving it the keyboard.
-    pub fn show_strip(&self, frame: NSRect) {
-        self.set_layout(frame, true);
-        self.orderFrontRegardless();
-    }
-}
-
 thread_local! {
     /// Panel with the page of the dialog. Only the main thread has it.
     static PANEL: OnceCell<Retained<CapturePanel>> = const { OnceCell::new() };
@@ -127,8 +77,8 @@ thread_local! {
         const { RefCell::new(None) };
 }
 
-/// Returns the screenshot that waits for the decision.
-fn pending() -> MutexGuard<'static, Option<Screenshot>> {
+/// Returns the picture that waits for the decision.
+fn pending() -> MutexGuard<'static, Option<Vec<u8>>> {
     PENDING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -158,22 +108,6 @@ fn return_to_previous_app(mtm: MainThreadMarker) {
     }
 }
 
-/// Calls a function with the panel. Call it on the main thread.
-pub fn with_panel(run: impl FnOnce(&CapturePanel)) {
-    PANEL.with(|cell| {
-        if let Some(panel) = cell.get() {
-            run(panel);
-        }
-    });
-}
-
-/// Returns the view with the buttons of the panel.
-fn get_title_bar(panel: &NSWindow) -> Option<Retained<NSView>> {
-    let close = panel.standardWindowButton(NSWindowButton::CloseButton)?;
-    // SAFETY: the views are used only on the main thread during this call.
-    unsafe { close.superview().and_then(|view| view.superview()) }
-}
-
 /// Moves the buttons of the panel to their place in the header.
 ///
 /// - makes the title bar high enough for the position of the buttons
@@ -188,7 +122,9 @@ fn place_buttons(panel: &NSWindow) {
     let [Some(close), Some(minimize), Some(zoom)] = buttons else {
         return;
     };
-    let Some(bar) = get_title_bar(panel) else {
+    // SAFETY: the views are used only on the main thread during this call.
+    let bar = unsafe { close.superview().and_then(|view| view.superview()) };
+    let Some(bar) = bar else {
         return;
     };
     let step = minimize.frame().origin.x - close.frame().origin.x;
@@ -231,7 +167,7 @@ pub fn create(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         // SAFETY: this is the designated initializer of the parent class.
         let panel: Retained<CapturePanel> = unsafe {
             msg_send![
-                super(CapturePanel::alloc(mtm).set_ivars(PanelState::default())),
+                CapturePanel::alloc(mtm),
                 initWithContentRect: NSRect::new(NSPoint::ZERO, size),
                 styleMask: style,
                 backing: NSBackingStoreType::Buffered,
@@ -264,11 +200,8 @@ pub fn create(app: &AppHandle) -> Result<(), Box<dyn Error>> {
                 ),
             );
             content.addSubview(&handle);
-            let _ = panel.ivars().handle.set(handle);
         }
         panel.makeFirstResponder(Some(&page));
-        panel.ivars().size.set(size);
-        let _ = panel.ivars().page.set(page);
         PANEL.with(|cell| {
             let _ = cell.set(panel);
         });
@@ -281,17 +214,25 @@ pub fn create(app: &AppHandle) -> Result<(), Box<dyn Error>> {
 /// - runs on the main thread, which has the panel
 #[tauri::command]
 pub fn close_capture() {
-    with_panel(|panel| panel.close());
+    PANEL.with(|cell| {
+        if let Some(panel) = cell.get() {
+            panel.close();
+        }
+    });
 }
 
 /// Hides the dialog and keeps its picture.
 ///
 /// - runs on the main thread, which has the panel
 /// - returns after the dialog is hidden
-pub fn hide(app: &AppHandle) -> Result<(), Box<dyn Error>> {
+fn hide(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let (sender, receiver) = mpsc::channel();
     app.run_on_main_thread(move || {
-        with_panel(|panel| panel.orderOut(None));
+        PANEL.with(|cell| {
+            if let Some(panel) = cell.get() {
+                panel.orderOut(None);
+            }
+        });
         let _ = sender.send(());
     })?;
     receiver.recv()?;
@@ -305,8 +246,8 @@ pub fn hide(app: &AppHandle) -> Result<(), Box<dyn Error>> {
 /// - deletes the old files of dragged pictures
 /// - checks the screen recording permission
 /// - hides the previous dialog
-/// - keeps the picture, or the previous one if there is no new picture
-/// - tells the page to show the dialog with this picture
+/// - keeps the picture and tells the dialog about it
+/// - without a picture — shows the previous dialog again
 /// - logs an error if a step fails
 pub fn take(app: &AppHandle, capture: Capture) {
     let app = app.clone();
@@ -320,13 +261,14 @@ pub fn take(app: &AppHandle, capture: Capture) {
                 return Ok(());
             }
             hide(&app)?;
-            let result = capture(&app).map(|screenshot| {
-                if screenshot.is_some() {
-                    *pending() = screenshot;
-                }
-            });
-            app.emit_to(CAPTURE_WINDOW, TAKEN_EVENT, ())?;
-            result
+            let result = capture();
+            if let Ok(Some(picture)) = result {
+                *pending() = Some(picture);
+                app.emit_to(CAPTURE_WINDOW, TAKEN_EVENT, ())?;
+                return Ok(());
+            }
+            app.run_on_main_thread(show)?;
+            result.map(|_| ())
         };
         if let Err(error) = run() {
             eprintln!("Failed to take a screenshot: {error}");
@@ -337,30 +279,7 @@ pub fn take(app: &AppHandle, capture: Capture) {
 /// Returns the picture that waits for the decision, or no bytes if there is none.
 #[tauri::command]
 pub fn read_capture() -> Response {
-    let picture = pending()
-        .as_ref()
-        .map(|screenshot| screenshot.picture.clone());
-    Response::new(picture.unwrap_or_default())
-}
-
-/// Result of a capture with scrolling for the dialog.
-#[derive(Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ScrollResult {
-    is_scrolled: bool,
-    end: Option<ScrollEnd>,
-}
-
-/// Returns whether the picture is longer than the window and why its capture has ended early.
-#[tauri::command]
-pub fn get_scroll_result() -> ScrollResult {
-    pending()
-        .as_ref()
-        .map(|screenshot| ScrollResult {
-            is_scrolled: screenshot.is_scrolled,
-            end: screenshot.end,
-        })
-        .unwrap_or_default()
+    Response::new(pending().clone().unwrap_or_default())
 }
 
 /// Returns the screen that contains the mouse pointer, or the main one.
@@ -374,37 +293,37 @@ fn find_screen(mtm: MainThreadMarker) -> Option<Retained<NSScreen>> {
 
 /// Shows the dialog in the center of the screen with the mouse pointer. Call it on the main thread.
 ///
-/// - does nothing if no picture waits for the decision or a window is captured with scrolling
+/// - does nothing if no picture waits for the decision
 /// - remembers the active app
 /// - gives the dialog the keyboard
 fn show() {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
-    if pending().is_none() || scroll_strip::is_open() {
+    if pending().is_none() {
         return;
     }
     PANEL.with(|cell| {
         let Some(panel) = cell.get() else {
             return;
         };
-        let size = panel.ivars().size.get();
-        let origin = find_screen(mtm).map_or(panel.frame().origin, |screen| {
+        if let Some(screen) = find_screen(mtm) {
             let area = screen.visibleFrame();
-            NSPoint::new(
+            let size = panel.frame().size;
+            panel.setFrameOrigin(NSPoint::new(
                 area.origin.x + (area.size.width - size.width) / 2.0,
                 area.origin.y + (area.size.height - size.height) / 2.0,
-            )
-        });
-        panel.set_layout(NSRect::new(origin, size), false);
+            ));
+        }
         remember_active_app(mtm);
         panel.makeKeyAndOrderFront(None);
         place_buttons(panel);
     });
 }
 
-/// Gives the panel the colors of the page.
-pub fn set_dark(is_dark: bool) {
+/// Shows the dialog and gives its buttons the colors of the page.
+#[tauri::command]
+pub fn show_capture(is_dark: bool) {
     // SAFETY: the names are constants of the system.
     let name = unsafe {
         if is_dark {
@@ -413,13 +332,11 @@ pub fn set_dark(is_dark: bool) {
             NSAppearanceNameAqua
         }
     };
-    with_panel(|panel| panel.setAppearance(NSAppearance::appearanceNamed(name).as_deref()));
-}
-
-/// Shows the dialog in the colors of the page.
-#[tauri::command]
-pub fn show_capture(is_dark: bool) {
-    set_dark(is_dark);
+    PANEL.with(|cell| {
+        if let Some(panel) = cell.get() {
+            panel.setAppearance(NSAppearance::appearanceNamed(name).as_deref());
+        }
+    });
     show();
 }
 
@@ -430,10 +347,7 @@ pub fn show_capture(is_dark: bool) {
 /// - returns a text of the error and keeps the dialog open if it fails
 #[tauri::command]
 pub fn copy_capture() -> Result<(), String> {
-    let Some(data) = pending()
-        .as_ref()
-        .map(|screenshot| NSData::with_bytes(&screenshot.picture))
-    else {
+    let Some(data) = pending().as_deref().map(NSData::with_bytes) else {
         return Ok(());
     };
     let pasteboard = NSPasteboard::generalPasteboard();
@@ -485,7 +399,11 @@ fn start_drag(file: &Path, sender: mpsc::Sender<bool>) -> bool {
             .and_then(|responder| responder.downcast::<NSView>().ok());
         page.is_some_and(|page| {
             let begin = || {
-                with_panel(|panel| set_transparent(panel, true));
+                PANEL.with(|cell| {
+                    if let Some(panel) = cell.get() {
+                        set_transparent(panel, true);
+                    }
+                });
             };
             let end = move |is_accepted| {
                 finish_drag(is_accepted);
@@ -506,10 +424,10 @@ fn drag(app: &AppHandle) -> Result<bool, Box<dyn Error>> {
     let Ok(_guard) = CAPTURING.try_lock() else {
         return Ok(false);
     };
-    let Some(screenshot) = pending().clone() else {
+    let Some(picture) = pending().clone() else {
         return Ok(false);
     };
-    let file = dragged_files::create(&export::get_file_name(), &screenshot.picture)?;
+    let file = dragged_files::create(&export::get_file_name(), &picture)?;
     let path = file.path().to_owned();
     let (sender, receiver) = mpsc::channel();
     app.run_on_main_thread(move || {
@@ -531,10 +449,7 @@ pub fn drag_capture(app: AppHandle) -> Result<bool, String> {
 /// Opens the picture in the editor and closes the dialog.
 #[tauri::command]
 pub fn open_capture(app: AppHandle) {
-    let Some(url) = pending()
-        .as_ref()
-        .map(|screenshot| to_data_url(&screenshot.picture))
-    else {
+    let Some(url) = pending().as_deref().map(to_data_url) else {
         return;
     };
     PREVIOUS_APP.take();

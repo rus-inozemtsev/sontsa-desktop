@@ -33,23 +33,11 @@ mod scheme;
 mod screen_access;
 #[cfg(target_os = "macos")]
 mod screenshot;
-#[cfg(target_os = "macos")]
-mod scroll_capture;
-#[cfg(target_os = "macos")]
-mod scroll_strip;
 #[cfg(desktop)]
 mod settings;
 mod snapshots;
 #[cfg(target_os = "macos")]
-mod stitch;
-#[cfg(target_os = "macos")]
 mod tray;
-#[cfg(target_os = "macos")]
-mod window_picker;
-#[cfg(target_os = "macos")]
-mod window_stream;
-#[cfg(target_os = "macos")]
-mod windows;
 
 #[cfg(target_os = "macos")]
 use plotno_desktop::installer;
@@ -244,8 +232,6 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             capture_dialog::read_capture,
             #[cfg(target_os = "macos")]
-            capture_dialog::get_scroll_result,
-            #[cfg(target_os = "macos")]
             capture_dialog::show_capture,
             chat::is_chat_available,
             chat::is_chat_signed_in,
@@ -261,12 +247,6 @@ pub fn run() {
             opened::take_opened_pictures,
             scheme::is_scheme_supported,
             scheme::open_app,
-            #[cfg(target_os = "macos")]
-            scroll_capture::cancel_scroll_capture,
-            #[cfg(target_os = "macos")]
-            scroll_capture::finish_scroll_capture,
-            #[cfg(target_os = "macos")]
-            scroll_strip::show_scroll_strip,
             #[cfg(desktop)]
             settings::get_settings,
             #[cfg(desktop)]
