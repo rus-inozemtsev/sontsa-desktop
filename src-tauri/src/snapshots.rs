@@ -120,7 +120,7 @@ fn check_id(id: &str) -> Result<&str> {
     if is_valid {
         Ok(id)
     } else {
-        Err("the identifier of the picture is wrong".into())
+        Err("the identifier of the canvas is wrong".into())
     }
 }
 
