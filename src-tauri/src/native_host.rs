@@ -17,6 +17,7 @@ use std::{
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde::Deserialize;
 use serde_json::json;
+use tauri::AppHandle;
 
 use crate::opened;
 
@@ -67,9 +68,12 @@ fn find_bundle(executable: &Path) -> Option<&Path> {
 
 /// Tells Google Chrome where this app is.
 ///
-/// - skips a build outside of an app bundle, and an app in a temporary place
+/// - skips a build with another identifier, a build outside of an app bundle, and an app in a temporary place
 /// - writes the description of the app if it has changed
-pub fn register() -> Result<(), Box<dyn Error>> {
+pub fn register(app: &AppHandle) -> Result<(), Box<dyn Error>> {
+    if app.config().identifier != NAME {
+        return Ok(());
+    }
     let executable = env::current_exe()?;
     let path = executable.to_string_lossy();
     if find_bundle(&executable).is_none() || path.contains(TRANSLOCATION) {

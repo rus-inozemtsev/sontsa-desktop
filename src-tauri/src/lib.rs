@@ -290,7 +290,7 @@ pub fn run() {
                 ))?;
                 shortcuts::start(app, &settings::SHORTCUTS)?;
                 #[cfg(target_os = "macos")]
-                if let Err(error) = native_host::register() {
+                if let Err(error) = native_host::register(app) {
                     eprintln!("Failed to register the app in Chrome: {error}");
                 }
                 #[cfg(target_os = "macos")]
