@@ -4,7 +4,7 @@
 //! @see https://github.com/rus-inozemtsev/plotno-updater#use
 //! @see https://v2.tauri.app/plugin/window-state/
 //! @see https://docs.rs/tauri/latest/tauri/enum.RunEvent.html
-//! @see https://docs.rs/tauri/latest/tauri/struct.AppHandle.html#method.restart
+//! @see https://github.com/rus-inozemtsev/plotno-updater#other-restarts
 //! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindow.html
 //! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindowBuilder.html#method.from_config
 //! @see https://docs.rs/tauri/latest/tauri/process/fn.current_binary.html
@@ -45,6 +45,8 @@ mod tray;
 use plotno_desktop::installer;
 #[cfg(desktop)]
 use plotno_desktop::shortcuts;
+#[cfg(target_os = "macos")]
+use plotno_updater::relaunch::open_after_exit;
 #[cfg(desktop)]
 use tauri::{AppHandle, Manager, RunEvent, WebviewWindowBuilder};
 #[cfg(desktop)]
@@ -279,7 +281,7 @@ pub fn run() {
             {
                 let app = _app.handle();
                 #[cfg(target_os = "macos")]
-                if installer::move_to_applications(app, LANGUAGE) {
+                if installer::move_to_applications(app, LANGUAGE, open_after_exit) {
                     std::process::exit(0);
                 }
                 app.plugin(tauri_plugin_autostart::init(

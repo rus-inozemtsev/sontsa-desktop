@@ -74,7 +74,7 @@ pub fn mark_restart(app: &AppHandle) {
 #[cfg(target_os = "macos")]
 pub fn restart(app: &AppHandle) {
     mark_restart(app);
-    app.restart();
+    plotno_updater::relaunch::restart(app);
 }
 
 /// Tells whether the app has to start without its window.

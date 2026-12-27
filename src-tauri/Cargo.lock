@@ -2913,8 +2913,8 @@ dependencies = [
 
 [[package]]
 name = "plotno-desktop"
-version = "0.2.0"
-source = "git+https://github.com/rus-inozemtsev/plotno-desktop?tag=v0.2.0#90671e7078a0aca039995d6b9487c436baceb756"
+version = "0.2.1"
+source = "git+https://github.com/rus-inozemtsev/plotno-desktop?tag=v0.2.1#7d2a94ce60870f5c54d2c4d51e3d0a86bb1fe205"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -2937,8 +2937,8 @@ dependencies = [
 
 [[package]]
 name = "plotno-updater"
-version = "0.1.1"
-source = "git+https://github.com/rus-inozemtsev/plotno-updater?tag=v0.1.1#0c63b87097081162b57a2b1a94b7508a079c572e"
+version = "0.1.2"
+source = "git+https://github.com/rus-inozemtsev/plotno-updater?tag=v0.1.2#75d7099be364d8877c5f13da56ff6cf7c94345f8"
 dependencies = [
  "serde",
  "serde_json",
