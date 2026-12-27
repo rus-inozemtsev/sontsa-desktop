@@ -163,7 +163,7 @@ impl Storage {
     fn read_shapes(&self, id: &str) -> Result<Value> {
         let marks = self.read(id)?;
         if marks.properties.version > FORMAT_VERSION {
-            return Err("a newer version of Sontsa saved this picture".into());
+            return Err("a newer version of Sontsa saved this canvas".into());
         }
         Ok(marks.shapes)
     }

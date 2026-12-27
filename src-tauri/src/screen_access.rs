@@ -32,7 +32,7 @@ pub fn ensure(app: &AppHandle) -> Result<bool, Box<dyn Error>> {
         if ask(
             app,
             "Restart Sontsa to take screenshots",
-            "If you allowed Sontsa to record the screen, restart it to apply the permission. Save your picture first.",
+            "If you allowed Sontsa to record the screen, restart it to apply the permission. Save your canvas first.",
             "Restart",
         ) {
             crate::settings::restart(app);
